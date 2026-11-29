@@ -561,6 +561,8 @@ class SettingsBoxKey {
       fontScale = 'fontScale',
       readingMode = 'readingMode',
       hideHomePublishButton = 'hideHomePublishButton',
+      desktopWindowSize = 'desktopWindowSize',
+      desktopWindowMaximized = 'desktopWindowMaximized',
       floatingNavigation = 'floatingNavigation',
       liquidGlass = 'liquidGlass',
       liquidGlassLevel = 'liquidGlassLevel',

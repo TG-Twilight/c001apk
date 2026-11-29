@@ -42,14 +42,17 @@ void main() async {
     DeviceOrientation.landscapeRight,
   ]);
 
+  await GStorage.init();
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     await windowManager.ensureInitialized();
+    final windowMemory = DesktopWindowMemory(GStorage.settings);
     // The native runner starts on the primary display. Keep sizing and
     // positioning there so mixed-DPI monitors do not mix logical coordinates.
     final display = await screenRetriever.getPrimaryDisplay();
     final bounds = desktopStartupBounds(
         (display.visiblePosition ?? Offset.zero) &
-            (display.visibleSize ?? display.size));
+            (display.visibleSize ?? display.size),
+        saved: windowMemory.savedSize);
     WindowOptions windowOptions = WindowOptions(
       minimumSize: Size(bounds.width.clamp(0, 400).toDouble(),
           bounds.height.clamp(0, 540).toDouble()),
@@ -60,11 +63,12 @@ void main() async {
     );
     await windowManager.waitUntilReadyToShow(windowOptions);
     await windowManager.setPosition(bounds.topLeft);
+    if (windowMemory.savedMaximized) await windowManager.maximize();
     await windowManager.show();
     await windowManager.focus();
+    windowMemory.attach();
   }
 
-  await GStorage.init();
   MediaLoadPolicy.current = MediaLoadPolicy(GStorage.settings)..start();
   await AppContentFilter.init();
   final onboarding = OnboardingState.current = OnboardingState(
