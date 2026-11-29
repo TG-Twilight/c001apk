@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../components/cards/icon_mini_scroll_card.dart' show miniCardItem;
+import '../../components/collapsible_height.dart';
 import '../../components/html_text.dart';
 import '../../components/markdown_body.dart';
 import '../../components/icon_text.dart';
@@ -465,21 +466,33 @@ class FeedCard extends StatelessWidget {
           top: 5,
           right: isFeedContent ? 16 : 10,
         ),
-        child: ContentFilterText(
-            key: ValueKey('feed-message:${data.id}'),
-            source: data.message.orEmpty,
-            builder: (message) => FeedText(
-                  message,
-                  fontSize: reading ? 18 : 16,
-                  lineHeight: reading ? 1.7 : 1.5,
-                  preview: !isFeedContent,
-                  forcePlain: forcePlain,
-                  picArr: data.picArr,
-                  mediaItems: mediaForDatum(data),
-                  contentId: data.id?.toString(),
-                )),
+        child: _foldWhenLong(
+            context,
+            ContentFilterText(
+                key: ValueKey('feed-message:${data.id}'),
+                source: data.message.orEmpty,
+                builder: (message) => FeedText(
+                      message,
+                      fontSize: reading ? 18 : 16,
+                      lineHeight: reading ? 1.7 : 1.5,
+                      preview: !isFeedContent,
+                      forcePlain: forcePlain,
+                      picArr: data.picArr,
+                      mediaItems: mediaForDatum(data),
+                      contentId: data.id?.toString(),
+                    ))),
       )
     ];
+  }
+
+  /// List cards can clamp long bodies to about eight lines (#46).
+  Widget _foldWhenLong(BuildContext context, Widget child) {
+    if (isFeedContent || !GStorage.foldLongFeeds) return child;
+    return CollapsibleHeight(
+      key: ValueKey('feed-fold:${data.id}'),
+      maxHeight: MediaQuery.textScalerOf(context).scale(16) * 1.5 * 8,
+      child: child,
+    );
   }
 }
 

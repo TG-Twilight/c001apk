@@ -374,6 +374,20 @@ class GStorage {
     return settings.get(SettingsBoxKey.foldCoinReplies, defaultValue: false);
   }
 
+  static bool get foldLongFeeds {
+    return settings.get(SettingsBoxKey.foldLongFeeds, defaultValue: false);
+  }
+
+  static bool get autoLoadHomeFeed {
+    return settings.get(SettingsBoxKey.autoLoadHomeFeed, defaultValue: true);
+  }
+
+  /// Read by shared list widgets that also run without storage in tests.
+  static bool get reducePrerender {
+    if (!Hive.isBoxOpen('settings')) return false;
+    return settings.get(SettingsBoxKey.reducePrerender, defaultValue: false);
+  }
+
   static bool get checkUpdate {
     return settings.get(SettingsBoxKey.checkUpdate, defaultValue: true);
   }
@@ -576,6 +590,9 @@ class SettingsBoxKey {
       recordHistory = 'recordHistory',
       showEmoji = 'showEmoji',
       foldCoinReplies = 'foldCoinReplies',
+      foldLongFeeds = 'foldLongFeeds',
+      autoLoadHomeFeed = 'autoLoadHomeFeed',
+      reducePrerender = 'reducePrerender',
       checkUpdate = 'checkUpdate',
       checkCount = 'checkCount',
       installTime = 'installTime',

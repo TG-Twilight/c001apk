@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+/// Shows at most [maxHeight] of [child] with an expand toggle when the child
+/// is taller (#46). The child is laid out at its natural height, so rich text
+/// never sees an artificial constraint.
+class CollapsibleHeight extends StatefulWidget {
+  const CollapsibleHeight({
+    super.key,
+    required this.maxHeight,
+    required this.child,
+  });
+
+  final double maxHeight;
+  final Widget child;
+
+  @override
+  State<CollapsibleHeight> createState() => _CollapsibleHeightState();
+}
+
+class _CollapsibleHeightState extends State<CollapsibleHeight> {
+  bool _expanded = false;
+  bool _overflows = false;
+
+  void _onOverflow(bool value) {
+    if (value == _overflows) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && value != _overflows) setState(() => _overflows = value);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_expanded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [widget.child, _toggle(context, '收起')],
+      );
+    }
+    final clamped = _ClampHeight(
+      maxHeight: widget.maxHeight,
+      onOverflow: _onOverflow,
+      child: widget.child,
+    );
+    if (!_overflows) return clamped;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (rect) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [.75, 1],
+            colors: [Colors.black, Colors.transparent],
+          ).createShader(rect),
+          child: clamped,
+        ),
+        _toggle(context, '展开'),
+      ],
+    );
+  }
+
+  Widget _toggle(BuildContext context, String label) => TextButton(
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          minimumSize: const Size(0, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        onPressed: () => setState(() => _expanded = !_expanded),
+        child: Text(label),
+      );
+}
+
+class _ClampHeight extends SingleChildRenderObjectWidget {
+  const _ClampHeight({
+    required this.maxHeight,
+    required this.onOverflow,
+    required super.child,
+  });
+
+  final double maxHeight;
+  final ValueChanged<bool> onOverflow;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderClampHeight(maxHeight, onOverflow);
+
+  @override
+  void updateRenderObject(
+      BuildContext context, _RenderClampHeight renderObject) {
+    renderObject
+      ..maxHeight = maxHeight
+      ..onOverflow = onOverflow;
+  }
+}
+
+class _RenderClampHeight extends RenderProxyBox {
+  _RenderClampHeight(this._maxHeight, this.onOverflow);
+
+  double _maxHeight;
+  ValueChanged<bool> onOverflow;
+  bool _clipped = false;
+
+  set maxHeight(double value) {
+    if (value == _maxHeight) return;
+    _maxHeight = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    if (child == null) {
+      size = constraints.smallest;
+      return;
+    }
+    child.layout(constraints.copyWith(maxHeight: double.infinity),
+        parentUsesSize: true);
+    final height = child.size.height;
+    _clipped = height > _maxHeight;
+    size = constraints
+        .constrain(Size(child.size.width, _clipped ? _maxHeight : height));
+    onOverflow(_clipped);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    if (!_clipped) {
+      layer = null;
+      context.paintChild(child!, offset);
+      return;
+    }
+    layer = context.pushClipRect(needsCompositing, offset, Offset.zero & size,
+        (context, offset) => context.paintChild(child!, offset),
+        oldLayer: layer as ClipRectLayer?);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      size.contains(position) &&
+      super.hitTestChildren(result, position: position);
+}

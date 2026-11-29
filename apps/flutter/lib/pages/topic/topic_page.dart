@@ -34,6 +34,19 @@ enum TopicMenuItem {
       };
 }
 
+bool isSortableTagFeedUrl(String? url) =>
+    url != null && url.contains('/topic/tagFeedList');
+
+/// Server sort fields offered by the tag feed's own sort card.
+String tagFeedUrlWithSort(String url, TopicSortType type) {
+  final base = url.replaceAll(RegExp(r'&sortField=[^&]*'), '');
+  return switch (type) {
+    TopicSortType.DEFAULT => base,
+    TopicSortType.DATELINE => '$base&sortField=dateline_desc',
+    TopicSortType.HOT => '$base&sortField=rank_score',
+  };
+}
+
 enum TopicSortType {
   DEFAULT,
   DATELINE,
@@ -108,8 +121,11 @@ class _TopicPageState extends State<TopicPage> with TickerProviderStateMixin {
   }
 
   void setShouldShowActions(int index) {
-    _shouldShowActions = _topicController.entityType == 'product' &&
-        _topicController.tabList![index].title == '讨论';
+    final tab = _topicController.tabList![index];
+    // Product discussions and tag discussions (#46) both accept a sort field.
+    _shouldShowActions =
+        (_topicController.entityType == 'product' && tab.title == '讨论') ||
+            isSortableTagFeedUrl(tab.url);
   }
 
   Widget _buildBody(LoadingState topicState) {

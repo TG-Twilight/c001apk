@@ -3,6 +3,8 @@ import 'package:c001apk_flutter/components/masonry_section.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
+import '../utils/storage_util.dart';
+
 /// Lazy masonry cards use the shortest column without truncating content.
 /// Structural cards separate masonry sections and span the available width.
 class AdaptiveCardList extends StatefulWidget {
@@ -300,6 +302,9 @@ class _AdaptiveCardListState extends State<AdaptiveCardList> {
           key: _viewportKey,
           controller: _scroll,
           physics: widget.physics,
+          // #44: optionally build only what is on screen.
+          // ignore: deprecated_member_use
+          cacheExtent: GStorage.reducePrerender ? 0 : null,
           semanticChildCount: widget.itemCount,
           slivers: [cards]);
 }

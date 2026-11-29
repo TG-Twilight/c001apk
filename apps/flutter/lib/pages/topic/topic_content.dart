@@ -6,7 +6,8 @@ import '../../logic/state/loading_state.dart';
 import '../../pages/home/return_top_controller.dart';
 import '../../pages/topic/topic_content_controller.dart';
 import '../../pages/topic/topic_order_controller.dart';
-import '../../pages/topic/topic_page.dart' show TopicSortType;
+import '../../pages/topic/topic_page.dart'
+    show TopicSortType, isSortableTagFeedUrl, tagFeedUrlWithSort;
 
 class TopicContent extends StatefulWidget {
   const TopicContent({
@@ -71,7 +72,14 @@ class _TopicContentState extends State<TopicContent>
       }
     });
 
-    if (widget.entityType == 'product' && widget.title == '讨论') {
+    if (isSortableTagFeedUrl(widget.url)) {
+      _topicOrderController = Get.find<TopicOrderController>(
+          tag: (widget.tag ?? widget.id!) + widget.random);
+      _topicOrderController?.topicSortType.listen((type) {
+        _topicController.url = tagFeedUrlWithSort(widget.url, type);
+        _reloadForSort();
+      });
+    } else if (widget.entityType == 'product' && widget.title == '讨论') {
       _topicOrderController = Get.find<TopicOrderController>(
           tag: (widget.tag ?? widget.id!) + widget.random);
       _topicOrderController?.topicSortType.listen((type) {
@@ -92,13 +100,19 @@ class _TopicContentState extends State<TopicContent>
             _topicController.title = '热度';
             break;
         }
-        if (_topicController.loadingState.value is Success) {
-          _topicController.animateToTop();
-        } else {
-          _topicController.setLoadingState(LoadingState.loading());
-          _topicController.onGetData();
-        }
+        _reloadForSort();
       });
+    } else {
+      _topicOrderController = null;
+    }
+  }
+
+  void _reloadForSort() {
+    if (_topicController.loadingState.value is Success) {
+      _topicController.animateToTop();
+    } else {
+      _topicController.setLoadingState(LoadingState.loading());
+      _topicController.onGetData();
     }
   }
 
