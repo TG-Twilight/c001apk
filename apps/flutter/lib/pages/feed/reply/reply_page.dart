@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'dart:ui' as ui;
 
 import 'package:chat_bottom_container/chat_bottom_container.dart';
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../../logic/network/api_failure.dart';
@@ -12,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart' hide Response, FormData;
 import 'package:image_picker/image_picker.dart';
-import 'package:mime/mime.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../components/no_splash_factory.dart';
@@ -26,6 +23,7 @@ import '../../../pages/feed/reply/reply_dialog.dart' show ReplyType;
 import '../../../pages/feed/reply/toolbar_icon_button.dart';
 import '../../../utils/extensions.dart';
 import '../../../utils/oss/aliyunoss_client.dart';
+import '../../../utils/upload_image.dart';
 import '../../../utils/oss/aliyunoss_config.dart';
 import '../../../utils/oss_util.dart';
 import '../../../utils/utils.dart';
@@ -371,24 +369,17 @@ class _ReplyPageState extends State<ReplyPage>
                           } else {
                             SmartDialog.showLoading(
                                 msg: '正在加载图片: $i/${pickedFiles.length}');
-                            Uint8List imageBytes =
-                                await pickedFiles[i].readAsBytes();
-                            ui.Image image =
-                                await decodeImageFromList(imageBytes);
-                            int width = image.width;
-                            int height = image.height;
-                            Digest md5Hash = md5.convert(imageBytes);
-                            String mimeType =
-                                lookupMimeType(pickedFiles[i].path) ??
-                                    'image/png';
+                            // HEIC/HEIF is re-encoded as JPEG (#35).
+                            final prepared =
+                                await prepareUploadImage(pickedFiles[i]);
                             String name =
-                                '${const Uuid().v1().replaceAll('-', '')}.${mimeType.replaceFirst('image/', '')}';
+                                '${const Uuid().v1().replaceAll('-', '')}.${prepared.extension}';
                             OssUploadModel uploadModel = OssUploadModel(
                               name: name,
-                              resolution: '${width}x$height',
-                              md5: md5Hash.toString(),
+                              resolution: prepared.resolution,
+                              md5: prepared.md5,
                             );
-                            _pathList.add(pickedFiles[i].path);
+                            _pathList.add(prepared.path);
                             _modelList.add(uploadModel);
                             if (i == pickedFiles.length - 1) {
                               SmartDialog.dismiss();
@@ -398,6 +389,8 @@ class _ReplyPageState extends State<ReplyPage>
                         }
                       } catch (e) {
                         SmartDialog.dismiss();
+                        _pathStream.add(_pathList);
+                        SmartDialog.showToast('无法读取所选图片，请换一张重试');
                         debugPrint(e.toString());
                       }
                     }
