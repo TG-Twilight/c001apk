@@ -3,16 +3,11 @@ import 'package:get/get.dart';
 
 import '../../pages/ffflist/ffflist_page.dart' show FFFListType;
 import '../../utils/extensions.dart';
+import '../expressive_list_section.dart';
 
 Widget messageFirstCard(bool isLogin, BuildContext context, List<int?>? values,
     {bool transparent = false}) {
-  return Material(
-    clipBehavior: Clip.hardEdge,
-    borderRadius: const BorderRadius.all(Radius.circular(12)),
-    color: transparent
-        ? Colors.transparent
-        : Theme.of(context).colorScheme.onInverseSurface,
-    child: messageFirstCardRow(
+  final row = messageFirstCardRow(
       context,
       values,
       ['动态', '关注', '粉丝'],
@@ -36,8 +31,13 @@ Widget messageFirstCard(bool isLogin, BuildContext context, List<int?>? values,
                 )
             : () {},
       ],
-    ),
-  );
+      null,
+      transparent ? null : 14);
+  // Inside the floating profile card the row stays compact and borderless;
+  // on its own it shares the connected shape of the lists below it.
+  return transparent
+      ? Material(type: MaterialType.transparency, child: row)
+      : ExpressiveListSection(padding: EdgeInsets.zero, children: [row]);
 }
 
 Widget messageFirstCardRow(
@@ -46,7 +46,13 @@ Widget messageFirstCardRow(
   List<String> titles,
   List<Function()> onTaps, [
   List<IconData>? icons,
+  double? verticalPadding,
 ]) {
+  final itemPadding = verticalPadding ?? 5;
+  final divider = Padding(
+    padding: EdgeInsets.symmetric(vertical: itemPadding + 5),
+    child: const VerticalDivider(width: 1),
+  );
   return IntrinsicHeight(
     child: Row(
       children: [
@@ -58,12 +64,10 @@ Widget messageFirstCardRow(
             titles[0],
             onTaps[0],
             icons?[0],
+            itemPadding,
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 10),
-          child: VerticalDivider(width: 1),
-        ),
+        divider,
         Expanded(
           flex: 1,
           child: _messageFirstCardItem(
@@ -72,12 +76,10 @@ Widget messageFirstCardRow(
             titles[1],
             onTaps[1],
             icons?[1],
+            itemPadding,
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 10),
-          child: VerticalDivider(width: 1),
-        ),
+        divider,
         Expanded(
           flex: 1,
           child: _messageFirstCardItem(
@@ -86,6 +88,7 @@ Widget messageFirstCardRow(
             titles[2],
             onTaps[2],
             icons?[2],
+            itemPadding,
           ),
         ),
       ],
@@ -99,11 +102,12 @@ Widget _messageFirstCardItem(
   String title,
   Function() onTap, [
   IconData? icon,
+  double verticalPadding = 5,
 ]) {
   return InkWell(
     onTap: onTap,
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: EdgeInsets.symmetric(vertical: verticalPadding),
       child: Visibility(
         maintainSize: true,
         maintainAnimation: true,
@@ -112,11 +116,13 @@ Widget _messageFirstCardItem(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null)
+            if (icon != null) ...[
               Icon(
                 icon,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
+              if (verticalPadding > 5) const SizedBox(height: 4),
+            ],
             if (icon == null)
               Text(
                 value.toString(),
