@@ -158,9 +158,15 @@ class AppPages {
       name: '/coolpic',
       page: () => const CoolpicPage(),
     ),
-    _getPage(
+    // The viewer returns through its Hero image, so a full page transition
+    // adds nothing. A committed back gesture blocks touches on every route
+    // until the reverse animation ends; keep that window short (#45).
+    GetPage(
       name: '/imageview',
       page: () => const ImageViewPage(),
+      transition: Transition.native,
+      customTransition: ImageViewerTransition(),
+      transitionDuration: ImageViewerTransition.duration,
     ),
     _getPage(
       name: '/login',

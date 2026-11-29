@@ -79,6 +79,50 @@ class _ImageViewPageState extends State<ImageViewPage> {
     return provider;
   }
 
+  Offset? _mouseDragStart;
+
+  /// Whether the current image is shown at its fitted (contained) scale.
+  bool get _currentAtFit {
+    final state = _scaleStates[_currentPage]?.scaleState;
+    if (state == PhotoViewScaleState.initial) {
+      return true;
+    }
+    final scale = _controllers[_currentPage]?.scale;
+    final imageSize = _imageSizes[_currentPage];
+    final box = _galleryKey.currentContext?.findRenderObject();
+    if (scale == null ||
+        imageSize == null ||
+        box is! RenderBox ||
+        !box.hasSize) {
+      return true;
+    }
+    final fit = math.min(
+        box.size.width / imageSize.width, box.size.height / imageSize.height);
+    return scale <= fit * 1.01;
+  }
+
+  // Desktop: a left-button drag across a fitted image turns the page like a
+  // swipe (#41). Zoomed images keep the drag for panning.
+  void _onGalleryPointerDown(PointerDownEvent event) {
+    _mouseDragStart = event.kind == PointerDeviceKind.mouse &&
+            event.buttons == kPrimaryMouseButton
+        ? event.position
+        : null;
+  }
+
+  void _onGalleryPointerUp(PointerUpEvent event) {
+    final start = _mouseDragStart;
+    _mouseDragStart = null;
+    if (start == null) return;
+    final delta = event.position - start;
+    if (delta.dx.abs() < 48 ||
+        delta.dx.abs() < delta.dy.abs() * 2 ||
+        !_currentAtFit) {
+      return;
+    }
+    _changePage(delta.dx < 0 ? 1 : -1);
+  }
+
   void _changePage(int delta) {
     if (_menuOpen || !_pageController.hasClients || _imgList.isEmpty) return;
     final current = (_pageController.page ?? _currentPage.toDouble()).round();
@@ -227,6 +271,9 @@ class _ImageViewPageState extends State<ImageViewPage> {
                   children: [
                     Listener(
                       key: _galleryKey,
+                      onPointerDown: _onGalleryPointerDown,
+                      onPointerUp: _onGalleryPointerUp,
+                      onPointerCancel: (_) => _mouseDragStart = null,
                       onPointerSignal: _onPointerSignal,
                       child: GestureDetector(
                         onLongPress: _showImageMenu,

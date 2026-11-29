@@ -40,6 +40,29 @@ class AppPageTransition extends CustomTransition {
   }
 }
 
+/// Short cross-fade for the full-screen image viewer. The Hero image carries
+/// the visual continuity, and the brief duration keeps the feed responsive
+/// right after the viewer is dismissed.
+class ImageViewerTransition extends CustomTransition {
+  static const duration = Duration(milliseconds: 250);
+
+  @override
+  Widget buildTransition(
+    BuildContext context,
+    Curve? curve,
+    Alignment? alignment,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+      child: child,
+    );
+  }
+}
+
 class AppPredictiveBackPageTransitionsBuilder extends PageTransitionsBuilder {
   const AppPredictiveBackPageTransitionsBuilder();
 
