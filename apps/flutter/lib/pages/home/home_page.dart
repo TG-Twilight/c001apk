@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../components/tab_change_announcer.dart';
 import '../../components/mouse_drag_scroll.dart';
 import '../../components/feed_navigation.dart';
 import '../../components/liquid_top_bar.dart';
@@ -134,7 +135,10 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final body = KeyedSubtree(
         key: _bodyKey,
-        child: TabBarView(controller: _tabController, children: _pages));
+        child: TabChangeAnnouncer(
+            controller: _tabController,
+            labels: _tabTypes.map((type) => type.label).toList(),
+            child: TabBarView(controller: _tabController, children: _pages)));
     // Reparent the keyed body so the original controllers and scroll positions
     // survive removing the home toolbar from the reading supplement.
     if (FeedNavigation.compactOf(context)) return Material(child: body);

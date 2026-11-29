@@ -10,6 +10,7 @@ import '../../pages/search/search_order_controller.dart';
 import '../../pages/search/search_result_content.dart';
 import '../../utils/device_util.dart';
 import '../../utils/extensions.dart';
+import '../../components/tab_change_announcer.dart';
 
 enum SearchContentType {
   FEED,
@@ -217,30 +218,35 @@ class _SearchResultPageState extends State<SearchResultPage>
                 child: Divider(height: 1),
               ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: _title.isNullOrEmpty
-            ? SearchContentType.values
-                .map((type) => SearchResultContent(
+      body: TabChangeAnnouncer(
+          controller: _tabController,
+          labels: _title.isNullOrEmpty
+              ? SearchContentType.values.map((type) => type.label).toList()
+              : const [],
+          child: TabBarView(
+            controller: _tabController,
+            children: _title.isNullOrEmpty
+                ? SearchContentType.values
+                    .map((type) => SearchResultContent(
+                          random: _random,
+                          searchContentType: type,
+                          keyword: _keyword,
+                          title: _title,
+                          pageType: _pageType,
+                          pageParam: _pageParam,
+                        ))
+                    .toList()
+                : [
+                    SearchResultContent(
                       random: _random,
-                      searchContentType: type,
+                      searchContentType: SearchContentType.FEED,
                       keyword: _keyword,
                       title: _title,
                       pageType: _pageType,
                       pageParam: _pageParam,
-                    ))
-                .toList()
-            : [
-                SearchResultContent(
-                  random: _random,
-                  searchContentType: SearchContentType.FEED,
-                  keyword: _keyword,
-                  title: _title,
-                  pageType: _pageType,
-                  pageParam: _pageParam,
-                )
-              ],
-      ),
+                    )
+                  ],
+          )),
     );
   }
 

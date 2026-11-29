@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../pages/coolpic/coolpic_content.dart';
 import '../../pages/home/return_top_controller.dart';
 import '../../utils/device_util.dart';
+import '../../components/tab_change_announcer.dart';
 
 class CoolpicPage extends StatefulWidget {
   const CoolpicPage({super.key});
@@ -56,16 +57,19 @@ class _CoolpicPageState extends State<CoolpicPage>
           },
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: ['recommend', 'hot', 'newest']
-            .map((type) => CoolpicContent(
-                  random: _random,
-                  type: type,
-                  title: _title,
-                ))
-            .toList(),
-      ),
+      body: TabChangeAnnouncer(
+          controller: _tabController,
+          labels: const ['精选', '热门', '最新'],
+          child: TabBarView(
+            controller: _tabController,
+            children: ['recommend', 'hot', 'newest']
+                .map((type) => CoolpicContent(
+                      random: _random,
+                      type: type,
+                      title: _title,
+                    ))
+                .toList(),
+          )),
     );
   }
 }

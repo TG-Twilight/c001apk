@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../pages/dyh/dyh_content.dart';
 import '../../pages/home/return_top_controller.dart';
 import '../../utils/device_util.dart';
+import '../../components/tab_change_announcer.dart';
 
 class DyhPage extends StatefulWidget {
   const DyhPage({super.key});
@@ -56,17 +57,20 @@ class _DyhPageState extends State<DyhPage> with TickerProviderStateMixin {
           },
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: ['all', 'square']
-            .map((type) => DyhContent(
-                  random: _random,
-                  type: type,
-                  id: _id,
-                  title: _title,
-                ))
-            .toList(),
-      ),
+      body: TabChangeAnnouncer(
+          controller: _tabController,
+          labels: const ['精选', '广场'],
+          child: TabBarView(
+            controller: _tabController,
+            children: ['all', 'square']
+                .map((type) => DyhContent(
+                      random: _random,
+                      type: type,
+                      id: _id,
+                      title: _title,
+                    ))
+                .toList(),
+          )),
     );
   }
 }

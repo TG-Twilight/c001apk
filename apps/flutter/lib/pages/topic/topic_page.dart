@@ -1,3 +1,4 @@
+import '../../components/tab_change_announcer.dart';
 import '../../components/expressive_loading_indicator.dart';
 // ignore_for_file: constant_identifier_names
 
@@ -325,20 +326,26 @@ class _TopicPageState extends State<TopicPage> with TickerProviderStateMixin {
                   ? Center(
                       child: Text('已屏蔽 ${_topicController.title}'),
                     )
-                  : TabBarView(
-                      controller: _tabController,
-                      children: _topicController.tabList!
-                          .map((item) => TopicContent(
-                                random: _random,
-                                tag: _topicController.tag,
-                                id: _topicController.id,
-                                index: _topicController.tabList!.indexOf(item),
-                                entityType: _topicController.entityType!,
-                                url: item.url.toString(),
-                                title: item.title.toString(),
-                              ))
+                  : TabChangeAnnouncer(
+                      controller: _tabController!,
+                      labels: _topicController.tabList!
+                          .map((item) => item.title.toString())
                           .toList(),
-                    ),
+                      child: TabBarView(
+                        controller: _tabController,
+                        children: _topicController.tabList!
+                            .map((item) => TopicContent(
+                                  random: _random,
+                                  tag: _topicController.tag,
+                                  id: _topicController.id,
+                                  index:
+                                      _topicController.tabList!.indexOf(item),
+                                  entityType: _topicController.entityType!,
+                                  url: item.url.toString(),
+                                  title: item.title.toString(),
+                                ))
+                            .toList(),
+                      )),
             )
           : Scaffold(
               appBar: AppBar(),
