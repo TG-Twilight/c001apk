@@ -202,6 +202,15 @@ class _AdaptiveCardListState extends State<AdaptiveCardList> {
       );
 
   Iterable<Widget> _sections(int columns) sync* {
+    if (columns == 1) {
+      // A single column needs no masonry. SliverList positions a rebuilt
+      // leading card by its new height; the masonry grid reuses the previous
+      // height, so visible cards jump when scrolling back up (#48).
+      yield SliverList(
+          delegate: SliverChildBuilderDelegate(_card,
+              childCount: widget.itemCount, addSemanticIndexes: false));
+      return;
+    }
     for (var start = 0; start < widget.itemCount;) {
       final first = start;
       final fullWidth = widget.isFullWidth?.call(first) == true;

@@ -19,13 +19,40 @@ class CollapsibleHeight extends StatefulWidget {
 }
 
 class _CollapsibleHeightState extends State<CollapsibleHeight> {
+  /// Lazy lists recreate cards scrolled back into view. Reusing the measured
+  /// state keeps their first frame at the final height, so the cards below do
+  /// not jump while the toggle is added a frame later (#48).
+  static final _memory = <Key, ({bool overflows, bool expanded})>{};
+  static const _memoryLimit = 512;
+
   bool _expanded = false;
   bool _overflows = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = widget.key == null ? null : _memory[widget.key];
+    if (saved != null) {
+      _overflows = saved.overflows;
+      _expanded = saved.expanded;
+    }
+  }
+
+  void _remember() {
+    final key = widget.key;
+    if (key == null) return;
+    _memory.remove(key);
+    _memory[key] = (overflows: _overflows, expanded: _expanded);
+    if (_memory.length > _memoryLimit) _memory.remove(_memory.keys.first);
+  }
 
   void _onOverflow(bool value) {
     if (value == _overflows) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && value != _overflows) setState(() => _overflows = value);
+      if (mounted && value != _overflows) {
+        setState(() => _overflows = value);
+        _remember();
+      }
     });
   }
 
@@ -69,7 +96,10 @@ class _CollapsibleHeightState extends State<CollapsibleHeight> {
           minimumSize: const Size(0, 36),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-        onPressed: () => setState(() => _expanded = !_expanded),
+        onPressed: () {
+          setState(() => _expanded = !_expanded);
+          _remember();
+        },
         child: Text(label),
       );
 }
