@@ -151,6 +151,7 @@ class GStorage {
     if (installTime.isEmpty) {
       setInstallTime(DateTime.now().millisecondsSinceEpoch.toString());
       await regenerateParams();
+      applyFreshInstallDefaults(settings, windows: Platform.isWindows);
     }
     await migrateProtocolParams();
 
@@ -159,6 +160,19 @@ class GStorage {
     GlobalData().username = username;
     GlobalData().token = token;
     await AccountStore().initialize();
+  }
+
+  /// Defaults that differ only for a brand-new install. Existing installs keep
+  /// their behaviour even when they never saved the preference.
+  @visibleForTesting
+  static void applyFreshInstallDefaults(Box<dynamic> box,
+      {required bool windows}) {
+    // Windows renders with Skia for a fast launch (windows/runner/main.cpp),
+    // where glass is only the plain frosted fallback. New Windows installs
+    // start without it; the user can turn it on in onboarding or settings.
+    if (windows && !box.containsKey(SettingsBoxKey.liquidGlass)) {
+      box.put(SettingsBoxKey.liquidGlass, false);
+    }
   }
 
   static void regAdapter() {

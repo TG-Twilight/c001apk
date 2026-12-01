@@ -126,7 +126,6 @@ void main() {
         const SizedBox(width: 80),
         Expanded(
             child: AdaptiveReadingPane(
-          leadingInset: 80,
           detailBuilder: (_, id, close) => FeedPage(id: id, onClose: close),
           child: Material(
               child: Builder(
@@ -139,13 +138,16 @@ void main() {
                       ]))),
         )),
       ])));
+      final author = find.byKey(const ValueKey('reading-author-card'));
       await tester.tap(find.text('打开'));
       await tester.pump();
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pumpAndSettle();
-      expect(find.text('本文作者'), findsOneWidget);
-      expect(find.byTooltip('查看作者'), findsOneWidget);
+      expect(author, findsOneWidget);
+      // The author card replaces the toolbar shortcut while it is visible.
+      expect(find.byTooltip('查看作者'), findsNothing);
+      expect(find.byTooltip('收起辅助栏'), findsWidgets);
       expect(find.byTooltip('评论排序'), findsOneWidget);
       if (article) expect(find.text('合成文章标题'), findsOneWidget);
       final scroll = tester
@@ -154,9 +156,10 @@ void main() {
       scroll.jumpTo(240);
       await tester.pumpAndSettle();
       final requestCount = adapter.requests.length;
-      await tester.tap(find.byTooltip('收起信息流'));
+      await tester.tap(find.byTooltip('收起辅助栏').first);
       await tester.pumpAndSettle();
-      expect(find.text('本文作者').hitTestable(), findsNothing);
+      expect(author.hitTestable(), findsNothing);
+      expect(find.byTooltip('查看作者'), findsOneWidget);
       expect(scroll.offset, 240);
       tester.view.physicalSize = const Size(420, 900);
       await tester.pumpAndSettle();
@@ -173,10 +176,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(scroll.offset, 240);
       expect(adapter.requests.length, requestCount);
-      expect(find.text('本文作者').hitTestable(), findsNothing);
-      await tester.tap(find.byTooltip('显示信息流'));
+      expect(author.hitTestable(), findsNothing);
+      await tester.tap(find.byTooltip('显示辅助栏'));
       await tester.pumpAndSettle();
-      expect(find.text('本文作者').hitTestable(), findsOneWidget);
+      expect(author.hitTestable(), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('保留的首页').hitTestable(), findsOneWidget);

@@ -20,6 +20,8 @@ import '../../logic/content_filter/content_filter_rule.dart';
 import '../../logic/model/feed_article/feed_article.dart';
 import '../../components/feed_article_body.dart';
 import '../../components/reading_presentation.dart';
+import '../../components/reading_support.dart';
+import '../../components/adaptive_reading_pane.dart' show ReadingPaneControls;
 import '../../components/footer.dart';
 import '../../components/sliver_pinned_box_adapter.dart';
 import '../../components/cards/feed_card.dart';
@@ -77,6 +79,7 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
   late final _scrollController = ScrollController();
   final _titleVisible = ValueNotifier<bool>(false);
   bool _showSource = false;
+  final _commentsKey = GlobalKey();
   Datum? _supplementData;
 
   void _updateSupplement(BuildContext context) {
@@ -86,38 +89,7 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
     _supplementData = data;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !context.mounted) return;
-      ReadingSupplement(
-          _id,
-          Card.outlined(
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => Get.toNamed('/u/${data.uid}'),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text('本文作者', style: TextStyle(fontSize: 12)),
-                    const SizedBox(height: 6),
-                    Row(children: [
-                      Expanded(
-                          child: Text(
-                              data.userInfo?.username ??
-                                  data.username ??
-                                  '查看作者',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w700))),
-                      const Icon(Icons.chevron_right, size: 20),
-                    ]),
-                  ],
-                ),
-              ),
-            ),
-          )).dispatch(context);
+      ReadingSupplement(_id, ReadingSupportPanel(data: data)).dispatch(context);
     });
   }
 
@@ -297,6 +269,7 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
                         true,
                         null,
                         isFeedArticle: true,
+                        showCounts: !ReadingPresentation.of(context),
                         () {
                           if (GlobalData().isLogin) {
                             Datum data = feedState.response;
@@ -396,6 +369,7 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
     if (ReadingPresentation.of(context)) {
       return SliverPinnedBoxAdapter(
         child: Material(
+          key: _commentsKey,
           color: Theme.of(context).colorScheme.surface,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -745,6 +719,75 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
     );
   }
 
+  void _toggleFav() {
+    if (_feedController.isFav) {
+      GStorage.onDeleteFeed(_id, isHistory: false);
+    } else {
+      _feedController.onFav();
+    }
+    setState(() => _feedController.isFav = !_feedController.isFav);
+  }
+
+  void _share(Datum data) => Utils.shareContent(_id, ShareType.feed,
+      title: data.messageTitle?.trim().isNotEmpty == true
+          ? data.messageTitle
+          : data.title,
+      message: ContentFilterProjection.displayMessage(data),
+      context: context);
+
+  void _showComments() {
+    final target = _commentsKey.currentContext;
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    if (target != null) {
+      Scrollable.ensureVisible(target,
+          duration: animate ? const Duration(milliseconds: 360) : Duration.zero,
+          curve: Curves.easeInOutCubicEmphasized);
+    } else if (_scrollController.hasClients) {
+      // The header is built lazily; jumping to the end materializes it.
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final header = _commentsKey.currentContext;
+        if (mounted && header != null) Scrollable.ensureVisible(header);
+      });
+    }
+  }
+
+  Widget _buildActionBar(Datum data) {
+    final liked = data.userAction?.like == 1;
+    return ReadingActionBar(actions: [
+      ReadingAction(
+        icon: liked ? Icons.thumb_up : Icons.thumb_up_alt_outlined,
+        label: liked ? '取消点赞' : '点赞',
+        selected: liked,
+        count: readingCount(data.likenum),
+        onPressed: () {
+          if (!GlobalData().isLogin) {
+            SmartDialog.showToast('登录后才能点赞');
+            return;
+          }
+          _feedController.onLike(data.id, data.userAction?.like, isFeed: true);
+        },
+      ),
+      ReadingAction(
+        icon: Icons.mode_comment_outlined,
+        label: '查看评论',
+        count: readingCount(data.replynum),
+        onPressed: _showComments,
+      ),
+      ReadingAction(
+        icon: _feedController.isFav ? Icons.star : Icons.star_border,
+        label: _feedController.isFav ? '取消收藏' : '收藏',
+        selected: _feedController.isFav,
+        onPressed: _toggleFav,
+      ),
+      ReadingAction(
+        icon: Icons.share_outlined,
+        label: '分享',
+        onPressed: () => _share(data),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(() {
@@ -778,51 +821,50 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
 
   Widget _buildReadingScreen(BuildContext context) {
     final wide = ReadingPresentation.of(context);
+    final controls = ReadingPaneControls.maybeOf(context);
     _updateSupplement(context);
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      floatingActionButton: Obx(
-        () => _feedController.feedState.value is Success &&
-                !wide &&
-                GlobalData().isLogin
-            ? SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 2),
-                  end: const Offset(0, 0),
-                ).animate(CurvedAnimation(
-                  parent: _fabAnimationCtr!,
-                  curve: Curves.easeInOut,
-                )),
-                child: FloatingActionButton(
-                  heroTag: null,
-                  tooltip: '回复',
-                  onPressed: () {
-                    _onReply(
-                      ReplyType.feed,
-                      _feedController.id,
-                      _feedController.feedUsername,
-                      null,
-                    );
-                  },
-                  child: const Icon(Icons.reply),
-                ),
-              )
-            : const SizedBox(),
-      ),
+      floatingActionButtonLocation:
+          wide ? FloatingActionButtonLocation.centerFloat : null,
+      floatingActionButton: wide
+          ? Obx(() => _feedController.feedState.value is Success
+              ? _buildActionBar((_feedController.feedState.value as Success)
+                  .response as Datum)
+              : const SizedBox.shrink())
+          : Obx(
+              () => _feedController.feedState.value is Success &&
+                      GlobalData().isLogin
+                  ? SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 2),
+                        end: const Offset(0, 0),
+                      ).animate(CurvedAnimation(
+                        parent: _fabAnimationCtr!,
+                        curve: Curves.easeInOut,
+                      )),
+                      child: FloatingActionButton(
+                        heroTag: null,
+                        tooltip: '回复',
+                        onPressed: () {
+                          _onReply(
+                            ReplyType.feed,
+                            _feedController.id,
+                            _feedController.feedUsername,
+                            null,
+                          );
+                        },
+                        child: const Icon(Icons.reply),
+                      ),
+                    )
+                  : const SizedBox(),
+            ),
       appBar: PreferredSize(
         preferredSize: const Size(double.infinity, 56),
         child: Obx(
           () => AppBar(
             backgroundColor: Theme.of(context).colorScheme.surface,
             surfaceTintColor: wide ? Colors.transparent : null,
-            shape: wide
-                ? Border(
-                    bottom: BorderSide(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .outlineVariant
-                            .withValues(alpha: .5)))
-                : null,
             leading: widget.onClose == null
                 ? null
                 : BackButton(onPressed: widget.onClose),
@@ -866,12 +908,20 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
             ),
             actions: _feedController.feedState.value is Success
                 ? [
-                    if (wide)
+                    if (wide && controls?.supportVisible != true)
                       IconButton(
                         tooltip: '查看作者',
                         onPressed: () =>
                             Get.toNamed('/u/${_feedController.feedUid}'),
                         icon: const Icon(Icons.person_outline),
+                      ),
+                    if (wide && controls?.supportAvailable == true)
+                      IconButton(
+                        tooltip: controls!.supportVisible ? '收起辅助栏' : '显示辅助栏',
+                        isSelected: controls.supportVisible,
+                        onPressed: controls.onToggleSupport,
+                        icon: const Icon(Icons.view_sidebar_outlined),
+                        selectedIcon: const Icon(Icons.view_sidebar),
                       ),
                     if ((_feedController.feedState.value as Success).isPublic &&
                         GlobalData().isLogin)
@@ -902,25 +952,11 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
                                 Utils.getShareUrl(_id, ShareType.feed));
                             break;
                           case FeedMenuItem.Share:
-                            final data =
-                                (_feedController.feedState.value as Success)
-                                    .response as Datum;
-                            Utils.shareContent(_id, ShareType.feed,
-                                title:
-                                    data.messageTitle?.trim().isNotEmpty == true
-                                        ? data.messageTitle
-                                        : data.title,
-                                message: ContentFilterProjection.displayMessage(
-                                    data),
-                                context: context);
+                            _share((_feedController.feedState.value as Success)
+                                .response as Datum);
                             break;
                           case FeedMenuItem.Fav:
-                            if (_feedController.isFav) {
-                              GStorage.onDeleteFeed(_id, isHistory: false);
-                            } else {
-                              _feedController.onFav();
-                            }
-                            _feedController.isFav = !_feedController.isFav;
+                            _toggleFav();
                             break;
                           case FeedMenuItem.Block:
                             GStorage.onBlock(
@@ -1004,6 +1040,9 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
                         : _buildFeedContent(_feedController.feedState.value),
                     _buildPinWidget(context),
                     _buildFeedReply(_feedController.loadingState.value),
+                    // Room for the floating reading toolbar.
+                    if (wide)
+                      const SliverToBoxAdapter(child: SizedBox(height: 96)),
                   ],
                 ),
               )

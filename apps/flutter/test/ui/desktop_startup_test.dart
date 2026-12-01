@@ -78,4 +78,15 @@ void main() {
       expect(decodeDesktopWindowSize(bad), isNull);
     }
   });
+
+  test('the Windows runner reads size, maximized state and background', () {
+    expect(
+        encodeNativeWindowState(
+            const Size(1280.4, 719.6), false, const Color(0xff141218)),
+        '1280 720 0 141218\n');
+    expect(encodeNativeWindowState(null, true, const Color(0x80fef7ff)),
+        '0 0 1 fef7ff\n');
+    expect(encodeNativeWindowState(const Size(900, 600), false, null),
+        '900 600 0\n');
+  });
 }

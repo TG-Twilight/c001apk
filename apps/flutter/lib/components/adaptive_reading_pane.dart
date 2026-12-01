@@ -23,12 +23,15 @@ class AdaptiveReadingPane extends StatefulWidget {
       {super.key,
       required this.child,
       required this.detailBuilder,
-      this.leadingInset = 0,
+      this.readingListenable,
       this.mode = ReadingMode.automatic});
 
   final Widget child;
   final ReadingMode mode;
-  final double leadingInset;
+
+  /// Set while a detail covers [child], so hosts can yield shared chrome such
+  /// as the floating navigation capsule to the reading toolbar.
+  final ValueNotifier<bool>? readingListenable;
   final Widget Function(BuildContext, String, VoidCallback) detailBuilder;
 
   @override
@@ -214,194 +217,448 @@ class AdaptiveReadingPaneState extends State<AdaptiveReadingPane> {
     super.dispose();
   }
 
+  void _toggleSupport() => setState(() => _sidebarVisible = !_sidebarVisible);
+
+  void _publishReading(bool reading) {
+    final listenable = widget.readingListenable;
+    if (listenable == null || listenable.value == reading) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) listenable.value = _selectedId != null;
+    });
+  }
+
+  @override
+  void didUpdateWidget(AdaptiveReadingPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.readingListenable != widget.readingListenable) {
+      oldWidget.readingListenable?.value = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final scale =
-            (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 1.5);
+        final size = constraints.biggest;
+        final media = MediaQuery.of(context);
+        final scale = readingTextScale(context);
         final minimumWidth = widget.mode == ReadingMode.automatic &&
-                MediaQuery.sizeOf(context).shortestSide < 600
+                media.size.shortestSide < 600
             ? double.infinity
             : 720.0;
         _canSplit = widget.mode != ReadingMode.disabled &&
-            width >= minimumWidth * scale;
+            size.width >= minimumWidth * scale;
         final reading = _selectedId != null;
-        var detailWidth = width < 720 * scale
-            ? width
-            : (700.0 * scale).clamp(680.0, 760.0).clamp(0.0, width);
-        // Account for the navigation rail so the article follows the window's
-        // center, rather than the center of the space left by the sidebar.
-        var detailLeft = ((width - widget.leadingInset - detailWidth) / 2)
-            .clamp(0.0, width - detailWidth);
-        // On tablet landscape, centering can leave too little space on the
-        // right even though both panes fit across the available width.
-        // Preserve centered reading on larger windows; otherwise use the left
-        // margin first, then shorten the article only as much as necessary.
-        if (_canSplit &&
-            constraints.maxHeight >= 320 * scale &&
-            width - detailLeft - detailWidth - 20 < 260) {
-          detailWidth = detailWidth.clamp(0.0, width - 280);
-          detailLeft = (width - detailWidth - 280).clamp(0.0, detailLeft);
-        }
-        final sidebarLeft = detailLeft + detailWidth + 12;
-        final sidebarWidth = (width - sidebarLeft - 8).clamp(0.0, 300.0);
-        final sidebarFits = width >= 720 * scale &&
-            sidebarWidth >= 260 &&
-            constraints.maxHeight >= 320 * scale;
-        final showSidebar = reading && sidebarFits && _sidebarVisible;
+        _publishReading(reading);
+        final geometry = ReadingGeometry.compute(
+            size: size,
+            padding: readingInsets(context),
+            scale: scale,
+            wantSupport: _sidebarVisible);
+        final showSupport = reading && geometry.showSupport;
         final supplement = _supplements[_selectedId];
-        final supplementHeight = supplement == null ? 0.0 : 96.0 * scale;
-        final sidebarHeaderHeight = 72.0 * scale;
+        final colors = Theme.of(context).colorScheme;
         // LocalHistoryEntry alone does not notify Flutter 3.24's native back
         // bridge. PopScope keeps Android back inside the app while reading.
         return PopScope(
-            canPop: _selectedId == null,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) close();
-            },
-            child: ColoredBox(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                child: Stack(children: [
-                  Positioned.fill(
-                    left: showSidebar ? sidebarLeft : 0,
-                    right: showSidebar ? width - sidebarLeft - sidebarWidth : 0,
-                    top: showSidebar
-                        ? supplementHeight + sidebarHeaderHeight
-                        : 0,
-                    child: Offstage(
-                      offstage: reading && !showSidebar,
-                      child: FeedNavigation(
-                        compact: showSidebar,
-                        openFeed: _open,
-                        selectedId: _selectedId,
-                        child: ExcludeFocus(
-                            excluding: reading && !showSidebar,
-                            child: ExcludeSemantics(
-                                excluding: reading && !showSidebar,
-                                child:
-                                    KeyboardScrollRegion(child: widget.child))),
+          canPop: _selectedId == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) close();
+          },
+          child: ColoredBox(
+            color: reading ? readingBackdrop(colors) : Colors.transparent,
+            child: CustomMultiChildLayout(
+              delegate: _ReadingLayoutDelegate(
+                geometry: geometry,
+                reading: reading,
+                showSupport: showSupport,
+                hasList: true,
+                detailIds: _details.keys.toList(),
+              ),
+              children: [
+                LayoutId(
+                  id: _ReadingSlot.list,
+                  child: Offstage(
+                    offstage: reading && !showSupport,
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: showSupport,
+                      removeBottom: showSupport,
+                      child: ClipRRect(
+                        borderRadius:
+                            BorderRadius.circular(showSupport ? 28 : 0),
+                        child: FeedNavigation(
+                          compact: showSupport,
+                          openFeed: _open,
+                          selectedId: _selectedId,
+                          child: ExcludeFocus(
+                              excluding: reading && !showSupport,
+                              child: ExcludeSemantics(
+                                  excluding: reading && !showSupport,
+                                  child: KeyboardScrollRegion(
+                                      child: widget.child))),
+                        ),
                       ),
                     ),
                   ),
-                  for (final entry in _details.entries)
-                    Positioned(
-                      key: _detailKeys.putIfAbsent(entry.key, GlobalKey.new),
-                      top: 0,
-                      bottom: 0,
-                      left: detailLeft,
-                      width: detailWidth,
-                      child: Offstage(
-                          offstage: entry.key != _selectedId,
-                          child: TickerMode(
-                              enabled: entry.key == _selectedId,
-                              child: ExcludeFocus(
-                                  excluding: entry.key != _selectedId,
-                                  child: ClipRect(
-                                      child: Material(
-                                    shape: Border.symmetric(
-                                        vertical: BorderSide(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .outlineVariant
-                                                .withValues(alpha: .5))),
-                                    child: KeyboardScrollRegion(
-                                        autofocus: entry.key == _selectedId,
-                                        child: FeedNavigation(
-                                            openFeed: _open,
-                                            selectedId: _selectedId,
-                                            child: NotificationListener<
-                                                    ScrollMetricsNotification>(
-                                                onNotification: (_) {
-                                                  _restoreDetail(entry.key);
-                                                  return false;
-                                                },
-                                                child: NotificationListener<
-                                                        ReadingSupplement>(
-                                                    onNotification: (notice) {
-                                                      if (_trail.contains(
-                                                          notice.id)) {
-                                                        setState(() =>
-                                                            _supplements[
-                                                                    notice.id] =
-                                                                notice.child);
-                                                      }
-                                                      return true;
-                                                    },
-                                                    child: entry.value)))),
-                                  ))))),
+                ),
+                for (final entry in _details.entries)
+                  LayoutId(
+                    key: _detailKeys.putIfAbsent(entry.key, GlobalKey.new),
+                    id: entry.key,
+                    child: Offstage(
+                      offstage: entry.key != _selectedId,
+                      child: TickerMode(
+                        enabled: entry.key == _selectedId,
+                        child: ExcludeFocus(
+                          excluding: entry.key != _selectedId,
+                          child: ReadingPaneControls(
+                            supportAvailable: geometry.supportFits,
+                            supportVisible: showSupport,
+                            onToggleSupport: _toggleSupport,
+                            child: ReadingBodyPane(
+                              floating: geometry.floating,
+                              child: KeyboardScrollRegion(
+                                autofocus: entry.key == _selectedId,
+                                child: FeedNavigation(
+                                  openFeed: _open,
+                                  selectedId: _selectedId,
+                                  child: NotificationListener<
+                                      ScrollMetricsNotification>(
+                                    onNotification: (_) {
+                                      _restoreDetail(entry.key);
+                                      return false;
+                                    },
+                                    child:
+                                        NotificationListener<ReadingSupplement>(
+                                      onNotification: (notice) {
+                                        if (_trail.contains(notice.id)) {
+                                          setState(() =>
+                                              _supplements[notice.id] =
+                                                  notice.child);
+                                        }
+                                        return true;
+                                      },
+                                      child: entry.value,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  if (showSidebar)
-                    if (supplement != null)
-                      Positioned(
-                        top: 12,
-                        left: sidebarLeft,
-                        width: sidebarWidth,
-                        height: supplementHeight,
+                  ),
+                if (supplement != null)
+                  LayoutId(
+                    id: _ReadingSlot.supplement,
+                    child: Offstage(
+                      offstage: !showSupport,
+                      child: SingleChildScrollView(
+                        key: const ValueKey('reading-supplement'),
                         child: supplement,
                       ),
-                  if (showSidebar)
-                    Positioned(
-                        top: supplementHeight,
-                        height: sidebarHeaderHeight,
-                        left: sidebarLeft,
-                        width: sidebarWidth,
-                        child: Row(children: [
-                          const Expanded(
-                              child: Padding(
-                            padding: EdgeInsets.only(left: 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text('继续浏览',
-                                    style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w700)),
-                                SizedBox(height: 4),
-                                Text('回到感兴趣的动态',
-                                    style: TextStyle(fontSize: 12)),
-                              ],
-                            ),
-                          )),
-                          IconButton(
-                            tooltip: '收起信息流',
-                            onPressed: () =>
-                                setState(() => _sidebarVisible = false),
-                            icon: const Icon(Icons.chevron_right),
-                          ),
-                        ])),
-                  if (reading && sidebarFits && !_sidebarVisible)
-                    Positioned(
-                      top: 8,
-                      right: 16,
-                      child: IconButton.filledTonal(
-                        tooltip: '显示信息流',
-                        onPressed: () => setState(() => _sidebarVisible = true),
-                        icon: const Icon(Icons.view_sidebar_outlined),
-                      ),
                     ),
-                ])));
+                  ),
+                LayoutId(
+                  id: _ReadingSlot.header,
+                  child: Offstage(
+                    offstage: !showSupport,
+                    child: _ContinueHeader(onCollapse: _toggleSupport),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
       });
 }
 
-/// Standalone detail routes use the same readable line length as embedded ones.
-class ReadingContentFrame extends StatelessWidget {
+/// Shared text scale for reading widths, limited like the article typography.
+double readingTextScale(BuildContext context) =>
+    (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 1.5);
+
+/// System insets for the floating panes. Hosts may add their own chrome to
+/// `padding` (the floating navigation capsule reserves its height there), but
+/// that chrome yields while reading, so only real system insets count.
+EdgeInsets readingInsets(BuildContext context) {
+  final inherited = MediaQuery.paddingOf(context);
+  final system = MediaQueryData.fromView(View.of(context)).padding;
+  return EdgeInsets.only(
+    top: inherited.top < system.top ? inherited.top : system.top,
+    bottom: inherited.bottom < system.bottom ? inherited.bottom : system.bottom,
+  );
+}
+
+/// Window background behind the floating reading panes. It also fills the
+/// margins, so gaps and panes read as one surface family without rules.
+Color readingBackdrop(ColorScheme colors) => colors.surfaceContainer;
+
+/// Pane geometry for wide reading: a readable body pane and an optional
+/// supporting pane on its right. The body stays centered in the available
+/// content area whenever the supporting pane still fits beside it.
+class ReadingGeometry {
+  const ReadingGeometry._({
+    required this.floating,
+    required this.supportFits,
+    required this.showSupport,
+    required this.body,
+    required this.support,
+  });
+
+  static const gap = 24.0;
+  static const radius = 28.0;
+
+  factory ReadingGeometry.compute({
+    required Size size,
+    required EdgeInsets padding,
+    required double scale,
+    required bool wantSupport,
+  }) {
+    final width = size.width, height = size.height;
+    if (width < 600 || height < 320) {
+      return ReadingGeometry._(
+          floating: false,
+          supportFits: false,
+          showSupport: false,
+          body: Offset.zero & size,
+          support: Rect.zero);
+    }
+    final margin = width >= 840 ? 24.0 : 16.0;
+    final top = padding.top + 12;
+    final bottom = padding.bottom + 12;
+    final preferred = (700.0 * scale).clamp(680.0, 760.0);
+    // The supporting pane prefers to sit in the right gutter of a centered
+    // body, so it takes 360 only when that gutter has room.
+    final gutter = (width - preferred) / 2 - gap - margin;
+    final supportWidth = gutter.clamp(320.0, 360.0);
+    final supportFits =
+        width - 2 * margin - gap - supportWidth >= 600 && height >= 320 * scale;
+    final showSupport = supportFits && wantSupport;
+    final bodyWidth = showSupport
+        ? preferred.clamp(0.0, width - 2 * margin - gap - supportWidth)
+        : preferred.clamp(0.0, width - 2 * margin);
+    // The body is centered on its own; with the supporting pane it only
+    // shifts left as far as needed to keep the pane inside the margin.
+    var left = (width - bodyWidth) / 2;
+    if (showSupport) {
+      left =
+          left.clamp(margin, width - margin - supportWidth - gap - bodyWidth);
+    }
+    final paneHeight = (height - top - bottom).clamp(0.0, height);
+    return ReadingGeometry._(
+      floating: true,
+      supportFits: supportFits,
+      showSupport: showSupport,
+      body: Rect.fromLTWH(left, top, bodyWidth, paneHeight),
+      support: showSupport
+          ? Rect.fromLTWH(left + bodyWidth + gap, top, supportWidth, paneHeight)
+          : Rect.zero,
+    );
+  }
+
+  final bool floating, supportFits, showSupport;
+  final Rect body, support;
+}
+
+enum _ReadingSlot { list, supplement, header }
+
+class _ReadingLayoutDelegate extends MultiChildLayoutDelegate {
+  _ReadingLayoutDelegate({
+    required this.geometry,
+    required this.reading,
+    required this.showSupport,
+    required this.hasList,
+    required this.detailIds,
+  });
+
+  final ReadingGeometry geometry;
+  final bool reading, showSupport, hasList;
+  final List<Object> detailIds;
+
+  @override
+  void performLayout(Size size) {
+    final support = geometry.support;
+    var cursor = support.top;
+    if (hasChild(_ReadingSlot.supplement)) {
+      if (showSupport) {
+        // With the list below, the author and facts take at most 60% and
+        // scroll on their own; the list keeps the rest.
+        final measured = layoutChild(
+            _ReadingSlot.supplement,
+            BoxConstraints(
+                minWidth: support.width,
+                maxWidth: support.width,
+                maxHeight: hasList ? support.height * .6 : support.height));
+        positionChild(_ReadingSlot.supplement, support.topLeft);
+        cursor += measured.height + 16;
+      } else {
+        layoutChild(_ReadingSlot.supplement, BoxConstraints.tight(Size.zero));
+        positionChild(_ReadingSlot.supplement, Offset.zero);
+      }
+    }
+    if (hasChild(_ReadingSlot.header)) {
+      if (showSupport) {
+        final header = layoutChild(
+            _ReadingSlot.header, BoxConstraints.tightFor(width: support.width));
+        positionChild(_ReadingSlot.header, Offset(support.left, cursor));
+        cursor += header.height;
+      } else {
+        layoutChild(_ReadingSlot.header, BoxConstraints.tight(Size.zero));
+        positionChild(_ReadingSlot.header, Offset.zero);
+      }
+    }
+    if (hasChild(_ReadingSlot.list)) {
+      final rect = reading && showSupport
+          ? Rect.fromLTRB(support.left, cursor, support.right,
+              support.bottom < cursor ? cursor : support.bottom)
+          : Offset.zero & size;
+      layoutChild(_ReadingSlot.list, BoxConstraints.tight(rect.size));
+      positionChild(_ReadingSlot.list, rect.topLeft);
+    }
+    for (final id in detailIds) {
+      if (!hasChild(id)) continue;
+      layoutChild(id, BoxConstraints.tight(geometry.body.size));
+      positionChild(id, geometry.body.topLeft);
+    }
+  }
+
+  @override
+  bool shouldRelayout(_ReadingLayoutDelegate oldDelegate) => true;
+}
+
+class _ContinueHeader extends StatelessWidget {
+  const _ContinueHeader({required this.onCollapse});
+  final VoidCallback onCollapse;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 0, 4),
+        child: Row(children: [
+          Expanded(
+            child: Text('继续浏览',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+          ),
+          IconButton(
+            tooltip: '收起辅助栏',
+            onPressed: onCollapse,
+            icon: const Icon(Icons.keyboard_tab),
+          ),
+        ]),
+      );
+}
+
+/// Lets a detail page place the supporting-pane switch in its own toolbar.
+class ReadingPaneControls extends InheritedWidget {
+  const ReadingPaneControls({
+    super.key,
+    required this.supportAvailable,
+    required this.supportVisible,
+    required this.onToggleSupport,
+    required super.child,
+  });
+
+  final bool supportAvailable, supportVisible;
+  final VoidCallback onToggleSupport;
+
+  static ReadingPaneControls? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ReadingPaneControls>();
+
+  @override
+  bool updateShouldNotify(ReadingPaneControls oldWidget) =>
+      supportAvailable != oldWidget.supportAvailable ||
+      supportVisible != oldWidget.supportVisible;
+}
+
+/// The detail surface. Floating panes take the system insets into their outer
+/// margins, so the page inside does not pad for them again.
+class ReadingBodyPane extends StatelessWidget {
+  const ReadingBodyPane(
+      {super.key, required this.floating, required this.child});
+  final bool floating;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.removePadding(
+        context: context,
+        removeTop: floating,
+        removeBottom: floating,
+        child: Material(
+          color: Theme.of(context).colorScheme.surface,
+          shape: RoundedRectangleBorder(
+              borderRadius:
+                  BorderRadius.circular(floating ? ReadingGeometry.radius : 0)),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      );
+}
+
+/// Standalone detail routes use the same panes as embedded reading; the
+/// supporting pane holds only the author and the post facts.
+class ReadingContentFrame extends StatefulWidget {
   const ReadingContentFrame({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final scale =
-        (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 1.5);
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      child: Center(
-          child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxWidth: (700 * scale).clamp(680.0, 760.0)),
-        child: child,
-      )),
-    );
-  }
+  State<ReadingContentFrame> createState() => _ReadingContentFrameState();
+}
+
+class _ReadingContentFrameState extends State<ReadingContentFrame> {
+  Widget? _supplement;
+  bool _supportVisible = true;
+
+  @override
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, constraints) {
+        final geometry = ReadingGeometry.compute(
+            size: constraints.biggest,
+            padding: readingInsets(context),
+            scale: readingTextScale(context),
+            wantSupport: _supportVisible && _supplement != null);
+        final showSupport = geometry.showSupport;
+        return ColoredBox(
+          color: readingBackdrop(Theme.of(context).colorScheme),
+          child: CustomMultiChildLayout(
+            delegate: _ReadingLayoutDelegate(
+                geometry: geometry,
+                reading: true,
+                showSupport: showSupport,
+                hasList: false,
+                detailIds: const ['body']),
+            children: [
+              LayoutId(
+                id: 'body',
+                child: ReadingPaneControls(
+                  supportAvailable: geometry.supportFits && _supplement != null,
+                  supportVisible: showSupport,
+                  onToggleSupport: () =>
+                      setState(() => _supportVisible = !_supportVisible),
+                  child: ReadingBodyPane(
+                    floating: geometry.floating,
+                    child: NotificationListener<ReadingSupplement>(
+                      onNotification: (notice) {
+                        setState(() => _supplement = notice.child);
+                        return true;
+                      },
+                      child: widget.child,
+                    ),
+                  ),
+                ),
+              ),
+              if (_supplement != null)
+                LayoutId(
+                  id: _ReadingSlot.supplement,
+                  child: Offstage(
+                    offstage: !showSupport,
+                    child: SingleChildScrollView(child: _supplement),
+                  ),
+                ),
+            ],
+          ),
+        );
+      });
 }

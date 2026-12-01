@@ -484,10 +484,9 @@ void main() {
     await tester.pumpWidget(reader(mode: ReadingMode.enabled));
     await tester.tap(find.text('动态 0'));
     await tester.pumpAndSettle();
+    // Medium width reads in place; the supporting pane stays collapsed.
     expect(find.text('详情 0'), findsOneWidget);
-    expect(find.text('动态 0').hitTestable(), findsOneWidget);
-    expect(tester.getTopLeft(find.text('动态 0')).dx,
-        greaterThan(tester.getTopLeft(find.text('详情 0')).dx));
+    expect(find.text('动态 0').hitTestable(), findsNothing);
     await tester.pageBack();
     await resize(tester, 400, height: 760);
     await tester.tap(find.text('动态 0'));
@@ -495,8 +494,9 @@ void main() {
     expect(find.text('独立详情'), findsOneWidget);
   });
 
-  testWidgets('automatic mode fits both panes on a portrait tablet',
-      (tester) async {
+  testWidgets(
+      'automatic mode reads in place on a portrait tablet and collapses the '
+      'supporting pane', (tester) async {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await resize(tester, 760, height: 1100);
@@ -504,6 +504,9 @@ void main() {
     await tester.tap(find.text('动态 0'));
     await tester.pumpAndSettle();
     expect(find.text('详情 0'), findsOneWidget);
+    expect(find.text('动态 0').hitTestable(), findsNothing);
+    // A landscape tablet has room for the supporting pane beside the body.
+    await resize(tester, 1100, height: 760);
     expect(find.text('动态 0').hitTestable(), findsOneWidget);
     expect(tester.getTopLeft(find.text('动态 0')).dx,
         greaterThan(tester.getTopLeft(find.text('详情 0')).dx));

@@ -9,6 +9,7 @@ import 'package:c001apk_flutter/logic/model/feed/datum.dart';
 import 'package:c001apk_flutter/logic/state/loading_state.dart';
 import 'package:c001apk_flutter/pages/common/common_controller.dart';
 import 'package:c001apk_flutter/utils/storage_util.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -40,6 +41,7 @@ void main() {
     double keyboard = 0,
     Widget? body,
     ValueChanged<int>? onSelected,
+    ValueListenable<bool>? navigationHidden,
   }) async {
     await tester.binding.setSurfaceSize(Size(width, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -54,6 +56,7 @@ void main() {
         child: AdaptiveMainScaffold(
           selectedIndex: 0,
           onDestinationSelected: onSelected ?? (_) {},
+          navigationHidden: navigationHidden,
           bodyBuilder: (_, useRail) =>
               body ??
               Builder(
@@ -164,7 +167,7 @@ void main() {
         tester
             .widget<LiquidNavigationBar>(find.byType(LiquidNavigationBar))
             .direction,
-        Axis.vertical);
+        Axis.horizontal);
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
     final scroll =
@@ -182,7 +185,8 @@ void main() {
     expect(scroll.pixels, closeTo(offset, 1));
   });
 
-  testWidgets('wide Android uses the rail and resizing preserves scroll',
+  testWidgets(
+      'wide Android keeps the bottom capsule and resizing preserves scroll',
       (tester) async {
     await mount(tester, width: 400);
     await tester.drag(find.byType(ListView), const Offset(0, -400));
@@ -196,7 +200,7 @@ void main() {
         tester
             .widget<LiquidNavigationBar>(find.byType(LiquidNavigationBar))
             .direction,
-        Axis.vertical);
+        Axis.horizontal);
     expect(
         identical(
             tester.state<ScrollableState>(find.byType(Scrollable)).position,
@@ -205,7 +209,7 @@ void main() {
     expect(scroll.pixels, closeTo(offset, 1));
   });
 
-  testWidgets('wide floating navigation is centered and selects vertically',
+  testWidgets('wide floating navigation is a compact centered bottom capsule',
       (tester) async {
     final selections = <int>[];
     await mount(tester,
@@ -214,20 +218,42 @@ void main() {
         onSelected: selections.add);
     final surface = find.byKey(const ValueKey('liquid-drag-surface'));
     final rect = tester.getRect(surface);
-    expect(rect.center.dx, closeTo(72, 1));
-    expect(rect.center.dy, closeTo(400, 1));
-    expect(rect.height, greaterThan(rect.width));
+    expect(rect.center.dx, closeTo(640, 1));
+    expect(rect.bottom, greaterThan(700));
+    expect(rect.width, greaterThan(rect.height));
+    expect(rect.width, lessThan(248));
     await tester.dragFrom(
-        Offset(rect.center.dx, rect.top + 35), const Offset(0, 175));
+        Offset(rect.left + 35, rect.center.dy), Offset(rect.width - 50, 0));
     await tester.pumpAndSettle();
     expect(selections.last, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the capsule yields the bottom edge while reading in place',
+      (tester) async {
+    final hidden = ValueNotifier(false);
+    addTearDown(hidden.dispose);
+    await mount(tester,
+        width: 1280,
+        platform: TargetPlatform.windows,
+        navigationHidden: hidden);
+    final surface = find.byKey(const ValueKey('liquid-drag-surface'));
+    expect(surface.hitTestable(), findsOneWidget);
+    hidden.value = true;
+    await tester.pumpAndSettle();
+    expect(surface.hitTestable(), findsNothing);
+    expect(tester.getRect(surface).top, greaterThan(800));
+    hidden.value = false;
+    await tester.pumpAndSettle();
+    expect(surface.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
       'wide standard navigation remains centered when floating is disabled',
       (tester) async {
-    await tester.runAsync(() => GStorage.settings.put(SettingsBoxKey.floatingNavigation, false));
+    await tester.runAsync(
+        () => GStorage.settings.put(SettingsBoxKey.floatingNavigation, false));
     await mount(tester, width: 1280);
     final top = tester.getRect(find.text('主页')).top;
     final bottom = tester.getRect(find.text('我的')).bottom;

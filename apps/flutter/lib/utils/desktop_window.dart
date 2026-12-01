@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -38,13 +39,34 @@ Size? decodeDesktopWindowSize(Object? stored) {
   return Size(w.toDouble(), h.toDouble());
 }
 
+/// Line read by the Windows runner (windows/runner/main.cpp) before the
+/// engine starts: `<width> <height> <maximized> <rrggbb>`, logical pixels.
+/// A missing size is written as `0 0`, which the runner treats as "default".
+String encodeNativeWindowState(Size? size, bool maximized, Color? background) {
+  final width = size?.width.round() ?? 0;
+  final height = size?.height.round() ?? 0;
+  final fields = ['$width', '$height', maximized ? '1' : '0'];
+  if (background != null) {
+    fields.add(
+        (background.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0'));
+  }
+  return '${fields.join(' ')}\n';
+}
+
 /// Remembers the restored (non-maximized) window size and the maximized
 /// state, so the next launch reopens the way the user left the window.
+/// With a [nativeState] file (Windows) the same facts, plus the app's
+/// background colour, are mirrored for the runner, which opens the window
+/// at its final place and colour before Flutter starts.
 class DesktopWindowMemory with WindowListener, WidgetsBindingObserver {
-  DesktopWindowMemory(this._box);
+  DesktopWindowMemory(this._box, {File? nativeState})
+      : _nativeState = nativeState;
 
   final Box _box;
+  final File? _nativeState;
   Timer? _saveTimer;
+  Color? _background;
+  String? _writtenState;
 
   Size? get savedSize =>
       decodeDesktopWindowSize(_box.get(SettingsBoxKey.desktopWindowSize));
@@ -56,6 +78,28 @@ class DesktopWindowMemory with WindowListener, WidgetsBindingObserver {
   void attach() {
     windowManager.addListener(this);
     WidgetsBinding.instance.addObserver(this);
+    _writeNativeState();
+  }
+
+  /// The colour the next launch should paint before the first frame.
+  void rememberBackground(Color color) {
+    if (_background == color) return;
+    _background = color;
+    _writeNativeState();
+  }
+
+  void _writeNativeState() {
+    final file = _nativeState;
+    if (file == null) return;
+    final state =
+        encodeNativeWindowState(savedSize, savedMaximized, _background);
+    if (state == _writtenState) return;
+    _writtenState = state;
+    unawaited(
+        file.writeAsString(state, flush: true).then<void>((_) {}, onError: (_) {
+      // Only the launch splash depends on this; keep the session going.
+      _writtenState = null;
+    }));
   }
 
   void _scheduleSave() {
@@ -68,6 +112,7 @@ class DesktopWindowMemory with WindowListener, WidgetsBindingObserver {
       final maximized = await windowManager.isMaximized();
       if (maximized != savedMaximized) {
         await _box.put(SettingsBoxKey.desktopWindowMaximized, maximized);
+        _writeNativeState();
       }
       if (maximized ||
           await windowManager.isMinimized() ||
@@ -80,6 +125,7 @@ class DesktopWindowMemory with WindowListener, WidgetsBindingObserver {
       final previous = savedSize;
       if (previous?.width == stored[0] && previous?.height == stored[1]) return;
       await _box.put(SettingsBoxKey.desktopWindowSize, stored);
+      _writeNativeState();
     } catch (_) {
       // Window memory is a convenience; never let it break the session.
     }

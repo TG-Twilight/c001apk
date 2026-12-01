@@ -37,6 +37,7 @@ class _MainPageState extends State<MainPage>
   var _contrller = PageController();
   bool _resetting = false;
   final _readingKey = GlobalKey<AdaptiveReadingPaneState>();
+  final _reading = ValueNotifier(false);
 
   @override
   void initState() {
@@ -68,6 +69,7 @@ class _MainPageState extends State<MainPage>
     _indexSctream.close();
     _contrller.dispose();
     _publishAnimation.dispose();
+    _reading.dispose();
     Get.delete<ReturnTopController>(tag: 'home');
     Get.delete<MainController>();
     super.dispose();
@@ -91,9 +93,10 @@ class _MainPageState extends State<MainPage>
                       child: const HomePublishAction(extended: true))
                   : null,
               onDestinationSelected: onDestinationSelected,
+              navigationHidden: _reading,
               bodyBuilder: (context, useRail) => FeedReadingPane(
                 paneKey: _readingKey,
-                leadingInset: useRail ? 80 : 0,
+                readingListenable: _reading,
                 child: PageView(
                   physics: const NeverScrollableScrollPhysics(),
                   controller: _contrller,

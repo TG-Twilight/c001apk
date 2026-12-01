@@ -5,6 +5,7 @@ import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 
 import '../../components/html_text.dart';
 import '../content_filter_gate.dart';
+import '../reading_presentation.dart';
 import '../content_filter_text.dart';
 import '../../logic/content_filter/content_filter_projection.dart';
 import '../../logic/content_filter/content_filter_rule.dart';
@@ -189,7 +190,10 @@ class FeedReplyCard extends StatelessWidget {
   Widget _image() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        double maxWidth = constraints.maxWidth;
+        var maxWidth = constraints.maxWidth;
+        if (ReadingPresentation.of(context)) {
+          maxWidth = wideReplyImageWidth(maxWidth, data.picArr!);
+        }
         return image(
           maxWidth,
           data.picArr!,
@@ -603,4 +607,24 @@ class _MorePanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Wide reading keeps comment pictures to a glanceable size: the grid is at
+/// most 360 wide and a single picture is at most about 320 tall. Mirrors the
+/// single-picture sizing in `image()`, whose height scales with the width.
+double wideReplyImageWidth(double maxWidth, List<String> picArr) {
+  var width = maxWidth < 360 ? maxWidth : 360.0;
+  if (picArr.length != 1) return width;
+  final lp = Utils.getImageLp(picArr.first);
+  final ratioWH = lp[0] / lp[1];
+  final ratioHW = lp[1] / lp[0];
+  final cell = (1 - 10 / width) / 3;
+  final factor = ratioWH > 1.5
+      ? 1.0
+      : (ratioWH >= 1 || (lp[1] > lp[0] && ratioHW < 1.5))
+          ? 2 * cell
+          : cell;
+  final height = width * factor * (ratioHW < 22 / 9 ? ratioHW : 22 / 9);
+  if (height > 320) width = width * 320 / height;
+  return width;
 }

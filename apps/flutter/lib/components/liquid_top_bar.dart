@@ -72,37 +72,49 @@ class LiquidTopBarScaffold extends StatelessWidget {
               scrolledUnderElevation: glass ? 0 : null,
               title: glass
                   ? Align(
-                      alignment: Alignment.centerLeft,
+                      // Wide windows center the bar above the content,
+                      // matching the bottom navigation capsule.
+                      alignment: !compactTitle && media.size.width >= 840
+                          ? Alignment.center
+                          : Alignment.centerLeft,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
                             maxWidth: compactTitle ? double.infinity : 720),
-                        child: Row(children: [
-                          Flexible(
-                            fit: compactTitle ? FlexFit.tight : FlexFit.loose,
-                            child: Align(
-                                widthFactor: compactTitle ? null : 1,
-                                alignment: Alignment.centerLeft,
-                                child: SizedBox(
-                                  key: const ValueKey('glass-top-title'),
+                        child: Row(
+                            mainAxisSize: compactTitle
+                                ? MainAxisSize.max
+                                : MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                fit: compactTitle
+                                    ? FlexFit.tight
+                                    : FlexFit.loose,
+                                child: Align(
+                                    widthFactor: compactTitle ? null : 1,
+                                    alignment: Alignment.centerLeft,
+                                    child: SizedBox(
+                                      key: const ValueKey('glass-top-title'),
+                                      height: height - 16,
+                                      child: glassTitle!(context),
+                                    )),
+                              ),
+                              if (onSearch != null) ...[
+                                const SizedBox(width: 10),
+                                LiquidGlassButton(
+                                  key: const ValueKey('glass-search'),
+                                  level: GStorage.liquidGlassLevel,
+                                  enabled: GStorage.liquidGlass,
+                                  tooltip: '搜索',
                                   height: height - 16,
-                                  child: glassTitle!(context),
-                                )),
-                          ),
-                          if (onSearch != null) ...[
-                            const SizedBox(width: 10),
-                            LiquidGlassButton(
-                              key: const ValueKey('glass-search'),
-                              level: GStorage.liquidGlassLevel,
-                              enabled: GStorage.liquidGlass,
-                              tooltip: '搜索',
-                              height: height - 16,
-                              width: height - 16,
-                              onPressed: onSearch!,
-                              child: const Center(child: Icon(Icons.search)),
-                            ),
-                          ],
-                          if (glassActions != null) ...glassActions!(context),
-                        ]),
+                                  width: height - 16,
+                                  onPressed: onSearch!,
+                                  child:
+                                      const Center(child: Icon(Icons.search)),
+                                ),
+                              ],
+                              if (glassActions != null)
+                                ...glassActions!(context),
+                            ]),
                       ),
                     )
                   : title,

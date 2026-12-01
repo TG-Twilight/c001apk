@@ -185,12 +185,16 @@ class _AdaptiveCardListState extends State<AdaptiveCardList> {
           builder: (context, constraints) =>
               _buildCards(context, constraints.maxWidth));
 
-  Widget _card(BuildContext context, int index) => Padding(
-        key: _itemKeys.putIfAbsent(index, () => GlobalKey()),
-        padding: const EdgeInsets.only(bottom: 10),
-        child: IndexedSemantics(
-            index: index, child: widget.itemBuilder(context, index)),
-      );
+  Widget _card(BuildContext context, int index) {
+    final child = widget.itemBuilder(context, index);
+    // Cards hidden beside a reading pane must not leave their gap behind.
+    final hidden = child is Offstage && child.offstage;
+    return Padding(
+      key: _itemKeys.putIfAbsent(index, () => GlobalKey()),
+      padding: EdgeInsets.only(bottom: hidden ? 0 : 10),
+      child: IndexedSemantics(index: index, child: child),
+    );
+  }
 
   // Separate slivers must not build pagination footers just to estimate their
   // scroll extent. Wait until they enter the viewport's cache region.

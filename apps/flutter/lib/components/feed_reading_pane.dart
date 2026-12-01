@@ -7,10 +7,10 @@ import 'adaptive_reading_pane.dart';
 
 class FeedReadingPane extends StatelessWidget {
   const FeedReadingPane(
-      {super.key, required this.child, this.paneKey, this.leadingInset = 0});
+      {super.key, required this.child, this.paneKey, this.readingListenable});
   final Widget child;
   final GlobalKey<AdaptiveReadingPaneState>? paneKey;
-  final double leadingInset;
+  final ValueNotifier<bool>? readingListenable;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -25,7 +25,7 @@ class FeedReadingPane extends StatelessWidget {
                   : ReadingMode.automatic;
           return AdaptiveReadingPane(
             key: paneKey,
-            leadingInset: leadingInset,
+            readingListenable: readingListenable,
             mode: mode,
             detailBuilder: (_, id, close) =>
                 FeedPage(key: ValueKey(id), id: id, onClose: close),

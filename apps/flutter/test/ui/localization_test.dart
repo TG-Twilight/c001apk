@@ -62,11 +62,11 @@ int mainSelectedIndex(WidgetTester tester) => tester
 Finder mainBottomNavigation() => find.byWidgetPredicate((widget) =>
     (widget is LiquidNavigationBar && !widget.tabs) || widget is NavigationBar);
 
+// Wide windows keep floating navigation as a bottom capsule; only the
+// standard style switches to a rail.
 Finder mainRail() => find.byWidgetPredicate((widget) =>
     widget is NavigationRail ||
-    (widget is LiquidNavigationBar &&
-        !widget.tabs &&
-        widget.direction == Axis.vertical));
+    (widget is LiquidNavigationBar && !widget.tabs));
 
 Finder homeCategory(String label) {
   final glass = find.byKey(const ValueKey('liquid-tabs-surface'));
@@ -1436,8 +1436,10 @@ void main() {
         find.descendant(
             of: find.byType(AdaptiveMainScaffold), matching: publish),
         findsOneWidget);
-    expect(tester.getRect(publish).right, lessThanOrEqualTo(144));
-    expect(tester.getRect(publish).bottom, greaterThan(700));
+    // The capsule stays at the bottom center; publish keeps the phone's
+    // bottom-right drop instead of a rail slot.
+    expect(tester.getRect(publish).left, greaterThan(1280 - 144));
+    expect(tester.getRect(publish).bottom, greaterThan(600));
     expect(tester.state<ScrollableState>(scroll).position, same(position));
     await tester.tap(publish);
     await tester.pumpAndSettle();

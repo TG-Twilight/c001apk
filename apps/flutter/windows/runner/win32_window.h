@@ -36,7 +36,17 @@ class Win32Window {
   // |Show| is called. Returns true if the window was created successfully.
   bool Create(const std::wstring& title, const Point& origin, const Size& size);
 
+  // Creates the window at |bounds| in physical pixels and shows it at once,
+  // filled with |background|, before |OnCreate| starts the (slower) engine.
+  // The first Flutter frame then replaces the fill instead of revealing the
+  // window, so a launch is visible immediately.
+  bool CreateAndShow(const std::wstring& title,
+                     const RECT& bounds,
+                     bool maximized,
+                     COLORREF background);
+
   // Show the current window. Returns true if the window was successfully shown.
+  // Does nothing for a window that is already visible (it may be maximized).
   bool Show();
 
   // Release OS resources associated with window.
@@ -97,6 +107,9 @@ class Win32Window {
 
   // window handle for hosted content.
   HWND child_content_ = nullptr;
+
+  // Client fill shown until the hosted content paints.
+  HBRUSH background_brush_ = nullptr;
 };
 
 #endif  // RUNNER_WIN32_WINDOW_H_

@@ -38,6 +38,7 @@ class UserInfo {
   // String? displayUsername;
   // String? url;
   String? userAvatar;
+  String? bio;
   // String? userSmallAvatar;
   // String? userBigAvatar;
   // String? cover;
@@ -70,6 +71,7 @@ class UserInfo {
     this.username,
     this.follow,
     this.fans,
+    this.bio,
     // this.admintype,
     // this.groupid,
     // this.usergroupid,
