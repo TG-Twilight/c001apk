@@ -28,56 +28,56 @@
 | --- | --- |
 | **HDR 图片** | 在支持的设备与显示条件下查看 HDR 高光；不支持 HDR 时加载高清 SDR。支持保存原件，也可开启“我不想看HDR”，让静态大图始终使用高清 SDR。 |
 | **Live 实况图片** | 在大图中播放实况，支持自动播放一次、手动循环播放，以及实况原件保存。 |
-| **液态玻璃** | 顶部分类、悬浮导航、搜索和菜单随背后内容呈现折射与色散，提供低／中／高／完全四档，也可关闭。 |
+| **液态玻璃** | 顶部分类、悬浮导航、搜索和菜单随背后内容呈现折射与色散，提供低／中／高／完全四档，也可关闭；Windows 端为普通磨砂效果。 |
 | **悄悄关注** | 将感兴趣的用户加入本机名单、集中浏览动态，无需向账号发起关注操作；游客也可使用本地关注。 |
 | **帖子／文章保存** | 将正文、作者、来源及部分评论导出为 Markdown 或离线 HTML；HTML 可将图片内嵌到同一个文件，方便离线阅读与归档。 |
 | **屏蔽傻逼内容** | 按自己的浏览偏好减少低俗内容打扰。提供标准／严格两档、话题与作者名单、文本规则、个人规则及订阅更新；列表静默过滤，支持例外与临时查看。默认关闭，仅影响本机展示。 |
-| **桌面与大屏阅读** | 信息流随窗口宽度切换一至四列，阅读时正文居中，右侧可继续浏览；支持实时缩窗、独立滚动、键盘操作与鼠标前进／后退侧键。 |
+| **桌面与大屏阅读** | 信息流随窗口宽度切换一至四列，底部居中悬浮导航；阅读时正文居中，右侧显示作者、本帖信息与继续浏览，底部悬浮阅读工具栏；支持实时缩窗、独立滚动、键盘操作与鼠标前进／后退侧键。Windows 秒开。 |
 
 同时保留动态／文章／评论浏览、内容搜索、多账号、游客模式、本地收藏与浏览历史，以及明暗主题、阅读字号和主页分类自定义。
 
 ## 界面预览
 
-Android · M3E 标准界面（1.5.2，2026-11-08）
+Android · M3E 标准界面（1.5.6，2026-12-01）
 
 <p align="center">
-  <img src="docs/media/screenshots/android-home-1.5.2.avif" width="31%" alt="Android M3E 首页：标准顶部分类、动态列表与底部导航，关闭悬浮控件">
-  <img src="docs/media/screenshots/android-article-1.5.2.avif" width="31%" alt="Android M3E 图文详情：封面、正文与图片">
-  <img src="docs/media/screenshots/android-settings-1.5.2.avif" width="31%" alt="Android M3E 分类设置：外观、关注、隐私、存储与账号管理">
+  <img src="docs/media/screenshots/android-home-1.5.6.avif" width="31%" alt="Android M3E 首页：标准顶部分类、动态列表与底部导航，关闭悬浮控件">
+  <img src="docs/media/screenshots/android-comments-1.5.6.avif" width="31%" alt="Android M3E 评论区：连接式分组评论、楼中楼子卡片与排序按钮组">
+  <img src="docs/media/screenshots/android-settings-1.5.6.avif" width="31%" alt="Android 设置：外观与导航、阅读与评论、图片与媒体等八个分类">
 </p>
-<p align="center"><sub>Android · 首页 / 图文详情 / 分类设置</sub></p>
+<p align="center"><sub>Android · 首页 / 评论区 / 分类设置</sub></p>
 
 <details>
-<summary>Android · 开启液态玻璃（1.5.2，点击展开）</summary>
+<summary>Android · 开启液态玻璃（1.5.6，点击展开）</summary>
 
 <p align="center">
-  <img src="docs/media/screenshots/android-liquid-glass-1.5.2.avif" width="45%" alt="Android 深色主题下开启液态玻璃：顶部分类栏与底部悬浮导航折射背后的图片内容">
-  <img src="docs/media/screenshots/android-liquid-glass-follow-1.5.2.avif" width="45%" alt="Android 关注页液态玻璃：用户关注分类、搜索按钮与底部悬浮导航折射背后的内容">
+  <img src="docs/media/screenshots/android-liquid-glass-1.5.6.avif" width="45%" alt="Android 深色主题下开启液态玻璃：顶部分类栏与底部悬浮导航折射背后的图片内容">
+  <img src="docs/media/screenshots/android-liquid-glass-digital-1.5.6.avif" width="45%" alt="Android 数码分类液态玻璃：顶部分类栏、按钮与底部悬浮导航折射背后的内容">
 </p>
-<p align="center"><sub>Android · 液态玻璃：首页 / 关注 · 2026-11-08</sub></p>
+<p align="center"><sub>Android · 液态玻璃：首页 / 数码 · 2026-12-01</sub></p>
 
 </details>
 
-Windows · 1.5.2（2026-11-08）
+Windows · 1.5.6（2026-12-01）
 
 <p align="center">
-  <img src="docs/media/screenshots/windows-home-1.5.2.avif" width="96%" alt="Windows 桌面端首页：液态玻璃悬浮侧栏、顶部分类与三列信息流">
+  <img src="docs/media/screenshots/windows-home-1.5.6.avif" width="96%" alt="Windows 桌面端首页：居中顶栏、底部居中悬浮导航与四列信息流">
 </p>
-<p align="center"><sub>Windows · 悬浮导航与三列信息流</sub></p>
+<p align="center"><sub>Windows · 底部悬浮导航与四列信息流</sub></p>
 
 <p align="center">
-  <img src="docs/media/screenshots/windows-reading-1.5.2.avif" width="96%" alt="Windows 大屏阅读：居中正文、右侧作者卡与继续浏览信息流">
+  <img src="docs/media/screenshots/windows-reading-1.5.6.avif" width="96%" alt="Windows 大屏阅读：居中文章、右侧作者卡、本帖信息与继续浏览，底部悬浮阅读工具栏">
 </p>
-<p align="center"><sub>Windows · 居中阅读与右侧继续浏览</sub></p>
+<p align="center"><sub>Windows · 居中阅读、右侧辅助栏与阅读工具栏</sub></p>
 
 <p align="center">
-  <img src="docs/media/screenshots/windows-settings-1.5.2.avif" width="96%" alt="Windows 分类设置：左侧分类与右侧外观、悬浮控件及液态玻璃选项">
+  <img src="docs/media/screenshots/windows-settings-1.5.6.avif" width="96%" alt="Windows 分类设置：左侧分类与右侧外观、悬浮控件及液态玻璃选项">
 </p>
 <p align="center"><sub>Windows · 分类设置与宽窗口布局</sub></p>
 
 ## 下载安装
 
-从本仓库 [Releases](https://github.com/TG-Twilight/c001apk/releases/latest) 下载官方完整版。本次 README 对应 **1.5.2**，更新内容见 [发行说明](https://github.com/TG-Twilight/c001apk/releases/tag/1.5.2-release)。
+从本仓库 [Releases](https://github.com/TG-Twilight/c001apk/releases/latest) 下载官方完整版。本次 README 对应 **1.5.6**，更新内容见 [发行说明](https://github.com/TG-Twilight/c001apk/releases/tag/1.5.6-release)。
 
 | 平台 | 安装包与支持情况 |
 | --- | --- |
