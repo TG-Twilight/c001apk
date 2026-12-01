@@ -21,7 +21,7 @@ class ExpressiveListSection extends StatelessWidget {
           children: [
             for (var index = 0; index < children.length; index++) ...[
               if (index > 0) const SizedBox(height: 2),
-              _ConnectedRow(
+              ExpressiveListSegment(
                 first: index == 0,
                 last: index == children.length - 1,
                 child: children[index],
@@ -32,17 +32,27 @@ class ExpressiveListSection extends StatelessWidget {
       );
 }
 
-class _ConnectedRow extends StatefulWidget {
-  const _ConnectedRow(
-      {required this.first, required this.last, required this.child});
+/// One row of a connected group. Usable on its own inside lazily built lists,
+/// where the caller knows whether the row starts or ends the group.
+class ExpressiveListSegment extends StatefulWidget {
+  const ExpressiveListSegment({
+    super.key,
+    required this.first,
+    required this.last,
+    required this.child,
+    this.color,
+  });
   final bool first, last;
   final Widget child;
 
+  /// Overrides the default tonal container, e.g. to match feed cards.
+  final Color? color;
+
   @override
-  State<_ConnectedRow> createState() => _ConnectedRowState();
+  State<ExpressiveListSegment> createState() => _ExpressiveListSegmentState();
 }
 
-class _ConnectedRowState extends State<_ConnectedRow> {
+class _ExpressiveListSegmentState extends State<ExpressiveListSegment> {
   final Map<int, Offset> _pointers = {};
 
   void _release(int pointer) {
@@ -56,11 +66,11 @@ class _ConnectedRowState extends State<_ConnectedRow> {
     // Older system dynamic palettes omit M3's container roles. Their getters
     // fall back to surface, which makes the connected shape disappear against
     // the scaffold. Keep that palette and add a small neutral tonal layer.
-    final containerColor =
-        colors.surfaceContainer == theme.scaffoldBackgroundColor
+    final containerColor = widget.color ??
+        (colors.surfaceContainer == theme.scaffoldBackgroundColor
             ? Color.alphaBlend(
                 colors.onSurface.withValues(alpha: .08), colors.surface)
-            : colors.surfaceContainer;
+            : colors.surfaceContainer);
     final shape = RoundedRectangleBorder(
       borderRadius: _pointers.isNotEmpty
           ? BorderRadius.circular(16)

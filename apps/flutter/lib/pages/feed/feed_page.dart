@@ -1,5 +1,7 @@
 import '../../components/expressive_refresh_indicator.dart';
 import '../../components/expressive_loading_indicator.dart';
+import '../../components/expressive_button_group.dart';
+import '../../components/expressive_list_section.dart';
 // ignore_for_file: constant_identifier_names
 
 import 'dart:io';
@@ -443,49 +445,20 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
     return SliverPinnedBoxAdapter(
       child: Container(
         color: Theme.of(context).colorScheme.surface,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+        child: Row(
           children: [
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 1,
-                    child: Text('共 ${_feedController.replyNum} 回复'),
-                  ),
-                  Obx(
-                    () => SegmentedButton<ReplySortType>(
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: const VisualDensity(
-                          horizontal: -4,
-                          vertical: -4,
-                        ),
-                      ),
-                      showSelectedIcon: false,
-                      selected: <ReplySortType>{
-                        _feedController.replySelection.value
-                      },
-                      segments: _shirtSizeOptions
-                          .map<ButtonSegment<ReplySortType>>(
-                              ((ReplySortType, String) shirt) {
-                        return ButtonSegment<ReplySortType>(
-                            value: shirt.$1, label: Text(shirt.$2));
-                      }).toList(),
-                      onSelectionChanged: (Set<ReplySortType> newSelection) {
-                        _changeReplySort(newSelection.first);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                ],
+            Expanded(
+              child: Text('共 ${_feedController.replyNum} 回复',
+                  style: Theme.of(context).textTheme.titleSmall),
+            ),
+            Obx(
+              () => ExpressiveButtonGroup<ReplySortType>(
+                options: _shirtSizeOptions,
+                selected: _feedController.replySelection.value,
+                onSelected: _changeReplySort,
               ),
             ),
-            const Divider(height: 1),
           ],
         ),
       ),
@@ -587,6 +560,20 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
     );
   }
 
+  /// Comments form one connected M3 Expressive group whose container matches
+  /// the home feed cards (#47).
+  Widget _replySegment(Widget child,
+          {required bool first, required bool last}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: ExpressiveListSegment(
+          first: first,
+          last: last,
+          color: Theme.of(context).colorScheme.onInverseSurface,
+          child: child,
+        ),
+      );
+
   Widget _buildCoinFoldBar(int count, bool expanded) {
     final colors = Theme.of(context).colorScheme;
     return InkWell(
@@ -686,7 +673,10 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
             itemCount: dataList.length + headerCount + 1,
             itemBuilder: (_, position) {
               if (position < headerCount) {
-                return _buildCoinFoldBar(coinReplies, showCoinReplies);
+                return _replySegment(
+                    _buildCoinFoldBar(coinReplies, showCoinReplies),
+                    first: true,
+                    last: dataList.isEmpty);
               }
               final index = position - headerCount;
               if (index == dataList.length) {
@@ -717,28 +707,31 @@ class _FeedPageState extends State<FeedPage> with TickerProviderStateMixin {
                 final isFeedAuthor = GlobalData().isLogin &&
                     _feedController.feedUid != null &&
                     GlobalData().uid == '${_feedController.feedUid}';
-                return FeedReplyCard(
-                  data: reply,
-                  isTopReply: _feedController.isPinnedReply(reply),
-                  isPinned: _feedController.topReply?.id == reply.id,
-                  onToggleTop: isFeedAuthor ? _onToggleReplyTop : null,
-                  onBlock: _feedController.onBlockReply,
-                  onReply: (id, uname, fid) {
-                    if (GlobalData().isLogin) {
-                      _onReply(ReplyType.reply, id, uname, fid);
-                    }
-                  },
-                  onDelete: (id, fid) {
-                    _feedController.postLikeDeleteFollow(id, fid,
-                        isReply: true);
-                  },
-                  onLike: (id, like) {
-                    _feedController.onLike(id, like, isReply: true);
-                  },
-                );
+                return _replySegment(
+                    FeedReplyCard(
+                      data: reply,
+                      isTopReply: _feedController.isPinnedReply(reply),
+                      isPinned: _feedController.topReply?.id == reply.id,
+                      onToggleTop: isFeedAuthor ? _onToggleReplyTop : null,
+                      onBlock: _feedController.onBlockReply,
+                      onReply: (id, uname, fid) {
+                        if (GlobalData().isLogin) {
+                          _onReply(ReplyType.reply, id, uname, fid);
+                        }
+                      },
+                      onDelete: (id, fid) {
+                        _feedController.postLikeDeleteFollow(id, fid,
+                            isReply: true);
+                      },
+                      onLike: (id, like) {
+                        _feedController.onLike(id, like, isReply: true);
+                      },
+                    ),
+                    first: index == 0 && headerCount == 0,
+                    last: index == dataList.length - 1);
               }
             },
-            separatorBuilder: (_, index) => const Divider(height: 1),
+            separatorBuilder: (_, index) => const SizedBox(height: 2),
           ),
         );
     }
