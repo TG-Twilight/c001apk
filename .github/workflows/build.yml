@@ -96,6 +96,23 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Provide unzip for Flutter SDK setup on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null; then
+            test -x /c/Windows/System32/tar.exe
+            tools="$(mktemp -d)"
+            # The pinned flutter-action calls unzip -q -o archive -d destination.
+            cat > "$tools/unzip" <<'EOF'
+          #!/usr/bin/env bash
+          set -eu
+          [[ $# == 5 && $1 == -q && $2 == -o && $4 == -d ]] || exit 2
+          exec /c/Windows/System32/tar.exe -xf "$(cygpath -w "$3")" -C "$(cygpath -w "$5")"
+          EOF
+            chmod +x "$tools/unzip"
+            cygpath -w "$tools" >> "$GITHUB_PATH"
+          fi
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
