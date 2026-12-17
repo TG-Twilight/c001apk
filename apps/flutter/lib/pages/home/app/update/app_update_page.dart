@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart' hide Response;
 
 import '../../../../components/cards/app_update_card.dart';
+import '../../../../logic/app_update_ignore.dart';
 import '../../../../logic/network/network_repo.dart';
 import '../../../../logic/network/api_failure.dart';
 import '../../../../logic/model/check_update/check_update.dart';
@@ -33,6 +34,7 @@ class _AppUpdatePageState extends State<AppUpdatePage> {
   final AppListController _appListController = Get.find<AppListController>();
   LoadingState? _loadingState = LoadingState.loading();
   int? _length;
+  bool _showIgnored = false;
 
   @override
   void initState() {
@@ -71,7 +73,7 @@ class _AppUpdatePageState extends State<AppUpdatePage> {
         } else {
           if (!responseData.data.isNullOrEmpty) {
             setState(() {
-              _length = responseData.data!.length;
+              _length = _visible(responseData.data!).length;
               _loadingState = LoadingState.success(responseData.data);
             });
           } else {
@@ -87,6 +89,12 @@ class _AppUpdatePageState extends State<AppUpdatePage> {
           _loadingState = LoadingState.error(ApiFailure.fromError(e).message));
     }
   }
+
+  List<Datum> _visible(List<Datum> data, {bool ignored = false}) => data
+      .where((item) =>
+          AppUpdateIgnore.contains(item.packageName, item.apkversioncode) ==
+          ignored)
+      .toList();
 
   Widget _buildBody() {
     switch (_loadingState) {
@@ -113,8 +121,10 @@ class _AppUpdatePageState extends State<AppUpdatePage> {
           ),
         );
       case Success():
-        List<Datum> dataList =
-            (_loadingState as Success).response as List<Datum>;
+        final all = (_loadingState as Success).response as List<Datum>;
+        final visible = _visible(all);
+        final ignored = _visible(all, ignored: true);
+        final dataList = [...visible, if (_showIgnored) ...ignored];
         return ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
@@ -124,13 +134,27 @@ class _AppUpdatePageState extends State<AppUpdatePage> {
               top: 10,
               right: 10,
               bottom: 10 + MediaQuery.of(context).padding.bottom),
-          itemCount: dataList.length,
+          itemCount: dataList.length + (ignored.isEmpty ? 0 : 1),
           itemBuilder: (_, index) {
+            // The ignored group sits under its own toggle (#55).
+            if (index == visible.length && ignored.isNotEmpty) {
+              return TextButton(
+                onPressed: () => setState(() => _showIgnored = !_showIgnored),
+                child: Text(
+                    '已忽略 ${ignored.length} 个更新 · ${_showIgnored ? '收起' : '查看'}'),
+              );
+            }
+            if (index > visible.length) index--;
             int pos = _packageNames.indexOf(dataList[index].packageName ?? '');
             return AppUpdateCard(
+              key: ValueKey(dataList[index].packageName),
               data: dataList[index],
               versionName: pos < 0 ? null : _versionNames[pos],
               versionCode: pos < 0 ? null : _versionCodes[pos],
+              ignored: index >= visible.length,
+              onIgnoreChanged: () {
+                if (mounted) setState(() => _length = _visible(all).length);
+              },
             );
           },
           separatorBuilder: (_, index) => const SizedBox(height: 10),

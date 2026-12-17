@@ -392,6 +392,15 @@ class GStorage {
     return settings.get(SettingsBoxKey.foldLongFeeds, defaultValue: false);
   }
 
+  /// Last sort chosen on a topic page, by enum name (#56).
+  static String get topicSortType {
+    return settings.get(SettingsBoxKey.topicSortType, defaultValue: '');
+  }
+
+  static void setTopicSortType(String value) {
+    settings.put(SettingsBoxKey.topicSortType, value);
+  }
+
   static bool get autoLoadHomeFeed {
     return settings.get(SettingsBoxKey.autoLoadHomeFeed, defaultValue: true);
   }
@@ -605,6 +614,8 @@ class SettingsBoxKey {
       showEmoji = 'showEmoji',
       foldCoinReplies = 'foldCoinReplies',
       foldLongFeeds = 'foldLongFeeds',
+      topicSortType = 'topicSortType',
+      ignoredAppUpdates = 'ignoredAppUpdates',
       autoLoadHomeFeed = 'autoLoadHomeFeed',
       reducePrerender = 'reducePrerender',
       checkUpdate = 'checkUpdate',

@@ -2,16 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 /// Shows at most [maxHeight] of [child] with an expand toggle when the child
-/// is taller (#46). The child is laid out at its natural height, so rich text
+/// is taller than [foldAbove] (#46, #49). The child is laid out at its natural height, so rich text
 /// never sees an artificial constraint.
 class CollapsibleHeight extends StatefulWidget {
   const CollapsibleHeight({
     super.key,
     required this.maxHeight,
+    double? foldAbove,
     required this.child,
-  });
+  }) : foldAbove = foldAbove ?? maxHeight;
 
   final double maxHeight;
+
+  /// Children only slightly taller than [maxHeight] are shown whole: folding
+  /// them would save less space than the toggle costs.
+  final double foldAbove;
   final Widget child;
 
   @override
@@ -67,6 +72,7 @@ class _CollapsibleHeightState extends State<CollapsibleHeight> {
     }
     final clamped = _ClampHeight(
       maxHeight: widget.maxHeight,
+      foldAbove: widget.foldAbove,
       onOverflow: _onOverflow,
       child: widget.child,
     );
@@ -107,36 +113,46 @@ class _CollapsibleHeightState extends State<CollapsibleHeight> {
 class _ClampHeight extends SingleChildRenderObjectWidget {
   const _ClampHeight({
     required this.maxHeight,
+    required this.foldAbove,
     required this.onOverflow,
     required super.child,
   });
 
   final double maxHeight;
+  final double foldAbove;
   final ValueChanged<bool> onOverflow;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderClampHeight(maxHeight, onOverflow);
+      _RenderClampHeight(maxHeight, foldAbove, onOverflow);
 
   @override
   void updateRenderObject(
       BuildContext context, _RenderClampHeight renderObject) {
     renderObject
       ..maxHeight = maxHeight
+      ..foldAbove = foldAbove
       ..onOverflow = onOverflow;
   }
 }
 
 class _RenderClampHeight extends RenderProxyBox {
-  _RenderClampHeight(this._maxHeight, this.onOverflow);
+  _RenderClampHeight(this._maxHeight, this._foldAbove, this.onOverflow);
 
   double _maxHeight;
+  double _foldAbove;
   ValueChanged<bool> onOverflow;
   bool _clipped = false;
 
   set maxHeight(double value) {
     if (value == _maxHeight) return;
     _maxHeight = value;
+    markNeedsLayout();
+  }
+
+  set foldAbove(double value) {
+    if (value == _foldAbove) return;
+    _foldAbove = value;
     markNeedsLayout();
   }
 
@@ -150,7 +166,7 @@ class _RenderClampHeight extends RenderProxyBox {
     child.layout(constraints.copyWith(maxHeight: double.infinity),
         parentUsesSize: true);
     final height = child.size.height;
-    _clipped = height > _maxHeight;
+    _clipped = height > _foldAbove;
     size = constraints
         .constrain(Size(child.size.width, _clipped ? _maxHeight : height));
     onOverflow(_clipped);

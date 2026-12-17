@@ -31,6 +31,8 @@ import '../../logic/local_follow/local_follow_store.dart';
 import '../local_follow/local_follow_page.dart';
 import 'device_identity_page.dart';
 import 'content_filter_page.dart';
+import 'mcp_page.dart';
+import '../../logic/mcp/mcp_service.dart';
 
 enum ImageQuality {
   AUTO,
@@ -468,6 +470,13 @@ class _SettingsDetailPageState extends State<SettingsDetailPage> {
           ],
         SettingsSection.protocol => [
             ExpressiveListSection(children: [
+              if (McpService.supported)
+                ListTile(
+                  leading: const Icon(Icons.hub_outlined),
+                  title: const Text('MCP 服务'),
+                  subtitle: const Text('供 AI 客户端搜索与只读浏览'),
+                  onTap: () => Get.to(() => const McpPage()),
+                ),
               ListTile(
                 leading: const Icon(Icons.smartphone),
                 title: const Text('设备标识'),

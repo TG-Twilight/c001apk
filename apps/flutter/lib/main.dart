@@ -23,6 +23,7 @@ import 'components/announcement_monitor.dart';
 import 'logic/announcements/app_announcements.dart';
 import 'constants/constants.dart';
 import 'logic/network/request.dart';
+import 'logic/mcp/mcp_service.dart';
 import 'logic/onboarding/onboarding_state.dart';
 import 'pages/webview/captcha_page.dart';
 import 'router/app_pages.dart';
@@ -104,6 +105,7 @@ void main() async {
       child: const C001APKAPP()));
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (links != null) unawaited(links.ready());
+    if (McpService.supported) unawaited(McpService.instance.restore());
   });
 }
 

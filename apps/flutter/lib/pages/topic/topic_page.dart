@@ -47,6 +47,29 @@ String tagFeedUrlWithSort(String url, TopicSortType type) {
   };
 }
 
+/// Request URL and title for a sort; null when the tab cannot be sorted.
+({String url, String title})? topicSortRequest({
+  required TopicSortType type,
+  required String entityType,
+  required String? id,
+  required String url,
+  required String title,
+}) {
+  if (isSortableTagFeedUrl(url)) {
+    return (url: tagFeedUrlWithSort(url, type), title: title);
+  }
+  if (entityType != 'product' || title != '讨论') return null;
+  final base = '/page?url=/product/feedList?type=feed&id=$id&';
+  return switch (type) {
+    TopicSortType.DEFAULT => (url: '${base}ignoreEntityById=1', title: '默认'),
+    TopicSortType.DATELINE => (
+        url: '${base}ignoreEntityById=1&listType=dateline_desc',
+        title: '最新'
+      ),
+    TopicSortType.HOT => (url: '${base}listType=rank_score', title: '热度'),
+  };
+}
+
 enum TopicSortType {
   DEFAULT,
   DATELINE,
@@ -221,6 +244,7 @@ class _TopicPageState extends State<TopicPage> with TickerProviderStateMixin {
                     : TabBar(
                         controller: _tabController,
                         isScrollable: true,
+                        tabAlignment: TabAlignment.start,
                         tabs: _topicController.tabList!
                             .map((item) => Tab(text: item.title.toString()))
                             .toList(),

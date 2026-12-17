@@ -2,6 +2,7 @@ import 'package:c001apk_flutter/components/network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../logic/app_update_ignore.dart';
 import '../../logic/model/check_update/datum.dart';
 import '../../utils/date_util.dart';
 import '../../utils/extensions.dart';
@@ -13,11 +14,15 @@ class AppUpdateCard extends StatefulWidget {
     required this.data,
     required this.versionName,
     required this.versionCode,
+    this.ignored = false,
+    this.onIgnoreChanged,
   });
 
   final Datum data;
   final String? versionName;
   final String? versionCode;
+  final bool ignored;
+  final VoidCallback? onIgnoreChanged;
 
   @override
   State<StatefulWidget> createState() => _AppUpdateCardState();
@@ -28,6 +33,33 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
   String? _url;
   late final _name =
       '${widget.data.title}-${widget.data.apkversionname}-${widget.data.apkversioncode}.apk';
+
+  Future<void> _setIgnored(int? versionCode) async {
+    final packageName = widget.data.packageName!;
+    await (versionCode == null
+        ? AppUpdateIgnore.restore(packageName)
+        : AppUpdateIgnore.ignore(packageName, versionCode));
+    widget.onIgnoreChanged?.call();
+  }
+
+  Widget _menu() => PopupMenuButton<int?>(
+        tooltip: '更多',
+        padding: EdgeInsets.zero,
+        icon: const Icon(Icons.more_vert, size: 20),
+        itemBuilder: (_) => [
+          if (widget.ignored)
+            PopupMenuItem(
+                onTap: () => _setIgnored(null), child: const Text('恢复更新提醒'))
+          else ...[
+            PopupMenuItem(
+                onTap: () => _setIgnored(widget.data.apkversioncode ?? 0),
+                child: const Text('忽略此版本')),
+            PopupMenuItem(
+                onTap: () => _setIgnored(AppUpdateIgnore.always),
+                child: const Text('永久忽略更新')),
+          ],
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +158,8 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
                                   horizontal: -2, vertical: -2),
                             ),
                             child: const Text('下载'),
-                          )
+                          ),
+                          if (widget.data.packageName != null) _menu(),
                         ],
                       ),
                       Row(

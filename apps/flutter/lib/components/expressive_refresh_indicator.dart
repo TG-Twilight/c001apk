@@ -24,7 +24,41 @@ class ExpressiveRefreshIndicator extends StatefulWidget {
 
 class _ExpressiveRefreshIndicatorState
     extends State<ExpressiveRefreshIndicator> {
+  /// Bouncing lists resist the finger, so the SDK trigger (a sixth of the
+  /// viewport) takes a drag over a third of the screen. Refresh from this
+  /// overscroll instead and show the progress on the way (#51).
+  static const _triggerOverscroll = 72.0;
+
+  final _ownKey = GlobalKey<RefreshIndicatorState>();
+  final _pull = ValueNotifier(0.0);
   RefreshIndicatorStatus? _status;
+
+  GlobalKey<RefreshIndicatorState> get _key => widget.refreshKey ?? _ownKey;
+
+  @override
+  void dispose() {
+    _pull.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (_status != RefreshIndicatorStatus.drag ||
+        notification is! ScrollUpdateNotification ||
+        notification.metrics.axisDirection != AxisDirection.down ||
+        !widget.notificationPredicate(notification)) {
+      return false;
+    }
+    if (notification.dragDetails != null) {
+      _pull.value =
+          (-notification.metrics.pixels / _triggerOverscroll).clamp(0.0, 1.0);
+    } else if (_pull.value >= 1) {
+      // Released: the list is already bouncing back.
+      _key.currentState?.show();
+    } else {
+      _pull.value = 0;
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,13 +71,18 @@ class _ExpressiveRefreshIndicatorState
     };
     return Stack(children: [
       RefreshIndicator.noSpinner(
-        key: widget.refreshKey,
+        key: _key,
         onRefresh: widget.onRefresh,
         notificationPredicate: widget.notificationPredicate,
         onStatusChange: (status) {
-          if (mounted) setState(() => _status = status);
+          if (!mounted) return;
+          _pull.value = 0;
+          setState(() => _status = status);
         },
-        child: widget.child,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: widget.child,
+        ),
       ),
       Positioned(
         top: 16 + MediaQuery.paddingOf(context).top,
@@ -51,26 +90,41 @@ class _ExpressiveRefreshIndicatorState
         right: 0,
         child: IgnorePointer(
           child: Center(
-            child: AnimatedSwitcher(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 150),
-              child: visible
-                  ? Material(
-                      key: const ValueKey('refreshing'),
-                      color: Theme.of(context).colorScheme.secondaryContainer,
-                      shape: const StadiumBorder(),
-                      elevation: 2,
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: ExpressiveLoadingIndicator(size: 32),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+            child: ValueListenableBuilder(
+              valueListenable: _pull,
+              builder: (context, pull, _) => AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 150),
+                child: visible || pull >= 1
+                    ? _pill(context, 'refreshing',
+                        const ExpressiveLoadingIndicator(size: 32))
+                    : pull > 0
+                        ? _pill(
+                            context,
+                            'pulling',
+                            SizedBox.square(
+                              dimension: 32,
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: CircularProgressIndicator(
+                                    value: pull, strokeWidth: 3),
+                              ),
+                            ))
+                        : const SizedBox.shrink(),
+              ),
             ),
           ),
         ),
       ),
     ]);
   }
+
+  Widget _pill(BuildContext context, String key, Widget child) => Material(
+        key: ValueKey(key),
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        shape: const StadiumBorder(),
+        elevation: 2,
+        child: Padding(padding: const EdgeInsets.all(8), child: child),
+      );
 }

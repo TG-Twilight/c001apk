@@ -201,6 +201,7 @@ class _SearchResultPageState extends State<SearchResultPage>
         bottom: _title.isNullOrEmpty
             ? TabBar(
                 isScrollable: true,
+                tabAlignment: TabAlignment.start,
                 controller: _tabController,
                 tabs: SearchContentType.values
                     .map((type) => Tab(

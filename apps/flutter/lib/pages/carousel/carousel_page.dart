@@ -70,6 +70,7 @@ class _CarouselPageState extends State<CarouselPage>
                             )
                           : TabBar(
                               isScrollable: true,
+                              tabAlignment: TabAlignment.start,
                               controller: _tabController,
                               tabs: controller.iconTabLinkGridCard!.entities!
                                   .map((item) => Tab(text: item.title))

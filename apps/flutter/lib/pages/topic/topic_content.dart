@@ -6,8 +6,7 @@ import '../../logic/state/loading_state.dart';
 import '../../pages/home/return_top_controller.dart';
 import '../../pages/topic/topic_content_controller.dart';
 import '../../pages/topic/topic_order_controller.dart';
-import '../../pages/topic/topic_page.dart'
-    show TopicSortType, isSortableTagFeedUrl, tagFeedUrlWithSort;
+import '../../pages/topic/topic_page.dart' show TopicSortType, topicSortRequest;
 
 class TopicContent extends StatefulWidget {
   const TopicContent({
@@ -38,15 +37,24 @@ class _TopicContentState extends State<TopicContent>
   @override
   bool get wantKeepAlive => true;
 
+  late final _topicOrderController = Get.find<TopicOrderController>(
+      tag: (widget.tag ?? widget.id!) + widget.random);
+
   late final _topicController = Get.put(
-    TopicContentController(
-      url: widget.url,
-      title: widget.title,
-    ),
+    _createController(),
     tag: widget.url + widget.title + widget.random,
   );
 
-  late final TopicOrderController? _topicOrderController;
+  /// The controller loads as soon as it is registered, so a remembered sort
+  /// has to be part of its first request (#56).
+  TopicContentController _createController() {
+    final type = _topicOrderController.topicSortType.value;
+    final request = type == TopicSortType.DEFAULT ? null : _sortRequest(type);
+    return TopicContentController(
+      url: request?.url ?? widget.url,
+      title: request?.title ?? widget.title,
+    );
+  }
 
   @override
   void dispose() {
@@ -72,40 +80,24 @@ class _TopicContentState extends State<TopicContent>
       }
     });
 
-    if (isSortableTagFeedUrl(widget.url)) {
-      _topicOrderController = Get.find<TopicOrderController>(
-          tag: (widget.tag ?? widget.id!) + widget.random);
-      _topicOrderController?.topicSortType.listen((type) {
-        _topicController.url = tagFeedUrlWithSort(widget.url, type);
+    if (_sortRequest(TopicSortType.DEFAULT) != null) {
+      _topicOrderController.topicSortType.listen((type) {
+        final request = _sortRequest(type)!;
+        _topicController.url = request.url;
+        _topicController.title = request.title;
         _reloadForSort();
       });
-    } else if (widget.entityType == 'product' && widget.title == '讨论') {
-      _topicOrderController = Get.find<TopicOrderController>(
-          tag: (widget.tag ?? widget.id!) + widget.random);
-      _topicOrderController?.topicSortType.listen((type) {
-        _topicController.url =
-            '/page?url=/product/feedList?type=feed&id=${widget.id}&';
-        switch (type) {
-          case TopicSortType.DEFAULT:
-            _topicController.url = '${_topicController.url}ignoreEntityById=1';
-            _topicController.title = '默认';
-            break;
-          case TopicSortType.DATELINE:
-            _topicController.url =
-                '${_topicController.url}ignoreEntityById=1&listType=dateline_desc';
-            _topicController.title = '最新';
-            break;
-          case TopicSortType.HOT:
-            _topicController.url = '${_topicController.url}listType=rank_score';
-            _topicController.title = '热度';
-            break;
-        }
-        _reloadForSort();
-      });
-    } else {
-      _topicOrderController = null;
     }
   }
+
+  ({String url, String title})? _sortRequest(TopicSortType type) =>
+      topicSortRequest(
+        type: type,
+        entityType: widget.entityType,
+        id: widget.id,
+        url: widget.url,
+        title: widget.title,
+      );
 
   void _reloadForSort() {
     if (_topicController.loadingState.value is Success) {

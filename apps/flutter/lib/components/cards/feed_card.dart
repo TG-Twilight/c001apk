@@ -511,12 +511,14 @@ class FeedCard extends StatelessWidget {
     ];
   }
 
-  /// List cards can clamp long bodies to about eight lines (#46).
+  /// List cards can clamp bodies over about twelve lines to eight (#46, #49).
   Widget _foldWhenLong(BuildContext context, Widget child) {
     if (isFeedContent || !GStorage.foldLongFeeds) return child;
+    final line = MediaQuery.textScalerOf(context).scale(16) * 1.5;
     return CollapsibleHeight(
       key: ValueKey('feed-fold:${data.id}'),
-      maxHeight: MediaQuery.textScalerOf(context).scale(16) * 1.5 * 8,
+      maxHeight: line * 8,
+      foldAbove: line * 12,
       child: child,
     );
   }

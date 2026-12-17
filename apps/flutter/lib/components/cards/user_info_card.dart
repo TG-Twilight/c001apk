@@ -289,6 +289,20 @@ class UserInfoCard extends StatelessWidget {
             ),
           ),
         ),
+        if (data.bio?.trim().isNotEmpty == true)
+          Padding(
+            padding: const EdgeInsets.only(left: 20, top: 4, right: 20),
+            child: GestureDetector(
+              onTap: () => Utils.copyText(data.bio!.trim()),
+              child: Text(
+                data.bio!.trim(),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
